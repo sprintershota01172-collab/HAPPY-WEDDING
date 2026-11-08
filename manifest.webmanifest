@@ -9,13 +9,13 @@
   "theme_color": "#FCFAE9",
   "icons": [
     {
-      "src": "./happwed-icon-v2.png?v=20261108r28",
+      "src": "./happwed-icon-v2.png?v=20261108r29",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "./icon.svg?v=20261108r28",
+      "src": "./icon.svg?v=20261108r29",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any maskable"

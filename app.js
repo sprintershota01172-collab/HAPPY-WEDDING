@@ -12,7 +12,7 @@ const DEFAULT_ROLES=[
 ];
 const DEFAULT_CATEGORIES=['会場','衣装','写真・映像','料理','装花','引出物','ペーパーアイテム','演出','二次会','新婚旅行'].map((name,i)=>({id:'c'+i,name,icon:['⌂','♕','▧','♨','✿','🎁','✉','♫','♡','✈'][i],budget:0,estimate:0,contract:0,manualPaid:0,color:COLORS[i%COLORS.length]}));
 const ARRAYS=['roles','categories','tasks','payments','gifts','guests','tables','timeline','vendors','ideas','items','thanks','comments','schedules','extras','presents','savingsAccounts','plannedIncome'];
-function defaults(){return {version:1,setup:0,date:'',myRole:'groom',couple:['新郎','新婦'],budgetTotal:0,weddingPaidDirect:0,savings:null,savingsLedgerInitialized:false,reminders:false,reminderDays:3,roles:DEFAULT_ROLES,categories:DEFAULT_CATEGORIES,tasks:[],payments:[],gifts:[],guests:[],tables:[],timeline:[],vendors:[],ideas:[],items:[],thanks:[],comments:[],schedules:[],extras:[],presents:[],savingsAccounts:[],plannedIncome:[]}}
+function defaults(){return {version:1,setup:0,date:'',myRole:'groom',couple:['新郎','新婦'],budgetTotal:0,weddingPaidDirect:0,savings:null,savingsLedgerInitialized:false,reminders:false,reminderDays:3,roles:DEFAULT_ROLES,categories:DEFAULT_CATEGORIES,tasks:[],payments:[],gifts:[],guests:[],tables:[],timeline:[],vendors:[],ideas:[],items:[],thanks:[],comments:[],schedules:[],extras:[],presents:[],savingsAccounts:[],plannedIncome:[],savingsGoal:null}}
 function load(){try{const v=JSON.parse(localStorage.getItem(KEY)||'null');if(!v)return defaults();const d=defaults();return {...d,...v,...Object.fromEntries(ARRAYS.map(k=>[k,Array.isArray(v[k])?v[k]:d[k]]))}}catch(e){return defaults()}}
 let state=load(), tab='home', taskRole='all', guestView='list', moneyView='overview', paymentMonth='',paymentDateSelected='', morePage='',presentView='received',selectedGuest='', cloud=null;
 const app=document.getElementById('main'),dialog=document.getElementById('modal'),modalContent=document.getElementById('modal-content'),toastEl=document.getElementById('toast');
@@ -37,7 +37,7 @@ const badge=(text,cl='')=>'<span class="pill '+cl+'">'+e(text)+'</span>';
 const btn=(text,action,arg='',cl='ghost tiny')=>'<button type="button" class="btn '+cl+'" data-action="'+e(action)+'" data-id="'+e(arg)+'">'+text+'</button>';
 function toast(msg){toastEl.textContent=msg;toastEl.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>toastEl.classList.remove('show'),2900)}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){toast('保存容量が不足しています。写真を減らしてバックアップしてください。')}}
-function settingsRemote(){return {date:state.date,couple:state.couple,budgetTotal:state.budgetTotal,weddingPaidDirect:state.weddingPaidDirect||0,savings:state.savings,savingsLedgerInitialized:state.savingsLedgerInitialized,reminders:state.reminders,reminderDays:state.reminderDays}}
+function settingsRemote(){return {date:state.date,couple:state.couple,budgetTotal:state.budgetTotal,weddingPaidDirect:state.weddingPaidDirect||0,savings:state.savings,savingsLedgerInitialized:state.savingsLedgerInitialized,reminders:state.reminders,reminderDays:state.reminderDays,savingsGoal:state.savingsGoal||null}}
 function setSetting(key,value){state[key]=value;save();if(syncEnabled())queueChange('settings','main',settingsRemote());announcePartnerChange('settings');render()}
 function syncEnabled(){return Boolean(cloud?.config?.apiKey&&cloud?.room)}
 function write(collection,item,opt={}){
@@ -291,7 +291,7 @@ function savingEditor(uid='',seedId=''){
  const x=(uid?savingRecords().find(v=>v.id===uid):seedId?savingRecords().find(v=>v.id===seedId):null)||{};
  const datalist=(key,opts)=>'<datalist id="'+key+'">'+opts.map(v=>'<option value="'+e(v)+'"></option>').join('')+'</datalist>';
  const fields='<p class="saving-editor-intro">'+(uid?'この記録の金額を変更します。':'新しい貯金として合計に加算します。')+'</p>'
- +field(uid?'登録した金額（円）':'今回追加する金額（円）','amount','number',uid?x.amount??'':'',true,'min="0" inputmode="numeric" placeholder="例：50000"')
+ +field(uid?'登録した金額（円）':'今回追加する金額（円）','amount','money',uid?x.amount??'':'',true,'min="0" inputmode="numeric" placeholder="例：50000"')
  +'<div class="field"><label for="saving-owner">誰の貯金？</label>'
  +'<input id="saving-owner" name="owner" list="saving-owner-list" value="'+e(x.owner==='未分類'?'':x.owner||'')+'" placeholder="新郎／新婦／共同" required autocomplete="off">'
  +datalist('saving-owner-list',['新郎','新婦','共同','親・家族'])+'</div>'
@@ -339,7 +339,7 @@ function forecastIncomeEditor(uid=''){
  modal(uid?'入金予定を編集':'将来の入金を登録',
  '<p class="saving-editor-intro">入金されるまでは現在の貯金に含めません。</p>'
  +field('何のお金？','title','text',x.title||'',true,'placeholder="例：冬のボーナス"')
- +field('予定金額（円）','amount','number',x.amount??'',true,'min="0" inputmode="numeric" placeholder="例：600000"')
+ +field('予定金額（円）','amount','money',x.amount??'',true,'min="0" inputmode="numeric" placeholder="例：600000"')
  +field('入金予定日','date','date',x.date||'',true)
  +'<details class="editor-more"><summary>メモ（任意）</summary><div class="editor-more-inner">'
  +field('備考','note','text',x.note||'')+'</div></details>','income-forecast',uid);
@@ -351,6 +351,65 @@ function plannedIncomeRows(){
  +e(x.date.replaceAll('-','/'))+(x.note?' · '+e(x.note):'')+'</small></div>'
  +'<strong>'+yen(x.amount)+'</strong>'+btn('編集','edit-income-forecast',x.id,'forecast-edit')+'</div>'
  ).join('')+'</div>':'<p class="money-detail-empty">入金予定はまだありません。</p>';
+}
+/**
+ * How much must still be saved by a chosen date.
+ * need = target − funds usable now (savings marked usable + gifts not already in savings)
+ *        − planned income expected on or before the date.
+ * Target defaults to everything still to be paid (financeSummary().required).
+ */
+function savingsPlan(goal=state.savingsGoal||{}){
+ const f=financeSummary();
+ const date=/^\d{4}-\d{2}-\d{2}$/.test(goal?.date||'')?goal.date:state.date;
+ const custom=n(goal?.amount)>0;
+ const target=custom?n(goal.amount):f.required;
+ const arriving=incomeForecast().entries.filter(x=>x.date&&x.date<=date);
+ const income=arriving.reduce((a,x)=>a+Math.max(0,n(x.amount)),0);
+ const have=Math.max(0,f.savings);
+ const need=Math.max(0,target-have-income);
+ const days=date?distance(date):0;
+ const months=days/30.4375;
+ return {date,custom,target,have,income,incomeCount:arriving.length,need,
+  surplus:Math.max(0,have+income-target),days,months,ready:target>0&&Boolean(date),
+  // With less than a month (or week) left, the whole amount is needed in that period.
+  perMonth:days>0?Math.ceil(need/Math.max(1,months)):need,
+  perWeek:days>0?Math.ceil(need/Math.max(1,days/7)):need};
+}
+function slashDate(d){return d?d.replaceAll('-','/'):'未設定'}
+function savingsPlanLine(){
+ const p=savingsPlan();
+ let text;
+ if(!p.ready)text='目標日までに毎月いくら貯める？';
+ else if(p.days<=0)text=slashDate(p.date)+' は過ぎています・目標を見直す';
+ else if(!p.need)text=slashDate(p.date)+' までに足りる見込み';
+ else text=slashDate(p.date)+' まで 毎月 <b>'+yen(p.perMonth)+'</b> 貯金';
+ return '<button type="button" class="money-goal-line" data-action="savings-goal" aria-label="目標日までの貯金を計算・編集">'
+  +'<span aria-hidden="true">◎</span><span class="money-goal-text">'+text+'</span><span aria-hidden="true">›</span></button>';
+}
+function savingsPlanResult(p){
+ if(!p.ready)return '<p class="plan-empty">目標日と、結婚式・旅行の費用（または目標金額）を入れると計算します。</p>';
+ const rows='<div class="plan-row"><span>目標金額'+(p.custom?'':'（これから支払う合計）')+'</span><b>'+yen(p.target)+'</b></div>'
+  +'<div class="plan-row"><span>− 今使える資金</span><b>'+yen(p.have)+'</b></div>'
+  +'<div class="plan-row"><span>− 目標日までの入金予定'+(p.incomeCount?'（'+p.incomeCount+'件）':'')+'</span><b>'+yen(p.income)+'</b></div>'
+  +'<div class="plan-row total"><span>貯める必要がある額</span><b>'+yen(p.need)+'</b></div>';
+ let main;
+ if(p.days<=0)main='<div class="plan-main warn"><span>目標日が今日以前です</span><strong>'+yen(p.need)+'</strong></div><p class="plan-sub">日付を先の日にすると、毎月の額を計算します。</p>';
+ else if(!p.need)main='<div class="plan-main ok"><span>目標日までに足りる見込み</span><strong>余裕 '+yen(p.surplus)+'</strong></div><p class="plan-sub">残り '+p.days+'日</p>';
+ else main='<div class="plan-main"><span>毎月の貯金</span><strong>'+yen(p.perMonth)+'</strong></div>'
+  +'<p class="plan-sub">毎週なら '+yen(p.perWeek)+'　・　残り '+p.days+'日（約'+(Math.floor(p.months*10)/10).toFixed(1)+'か月）</p>';
+ return main+rows;
+}
+function savingsGoalEditor(){
+ const g=state.savingsGoal||{},auto=financeSummary().required;
+ modal('目標日までの貯金',
+  field('目標日','date','date',g.date||state.date,true)
+  +field('目標金額（円・空欄なら自動）','amount','money',n(g.amount)>0?g.amount:'',false,'placeholder="自動：'+e(yen(auto))+'"')
+  +'<div class="plan-result" aria-live="polite">'+savingsPlanResult(savingsPlan(g))+'</div>','savings-goal');
+}
+function updateSavingsGoalPreview(form){
+ const raw=form.elements.amount.value.trim(),amount=parseYen(raw);
+ const box=form.querySelector('.plan-result');
+ if(box)box.innerHTML=savingsPlanResult(savingsPlan({date:form.elements.date.value,amount:Number.isFinite(amount)?amount:null}));
 }
 function fundingBreakdownCard(){
  const v=combinedFunding(),f=financeSummary(),savings=savingsTotals();
@@ -664,6 +723,7 @@ function renderMoney(){
   +'<span><small>使える</small><b>'+yen(available)+'</b></span></div>'
   +(!known?'<div class="money-status-hint">結婚式の費用を登録してください</div>':
     missing.trim()?'<div class="money-status-hint">※ '+missing.trim()+'は未入力</div>':'')
+  +savingsPlanLine()
   +'</section>'
   +'<div class="money-group-heading"><b>支出</b><span>金額をタップして編集</span></div>'
   +'<section class="money-cost-grid" aria-label="結婚式と新婚旅行の支払状況">'
@@ -680,6 +740,7 @@ function renderMoney(){
   +'<span class="money-forecast-label"><b>これから入るお金</b><small>入金予定 '+expected.count+'件</small></span>'
   +'<strong>'+yen(expected.total)+'</strong><span aria-hidden="true">›</span></button>'
   +(expected.total>0&&known?'<div class="money-forecast-outcome"><span>入金予定を含めた不足額</span><b>'+yen(predictedMissing)+'</b></div>':'')
+
   +'<section class="money-actions" aria-label="資金を登録・確認">'
   +btn('＋ 貯金','new-saving','','money-action')
   +btn('＋ ご祝儀','new-gift','','money-action')
@@ -766,7 +827,7 @@ function renderSubpage(){
  return moreTitle('準備');
 }
 function renderSettings(){
- return moreTitle('基本設定')+'<div class="caption">Version 20261108r28</div><div class="card"><form data-form="settings">'+field('挙式日','date','date',state.date,true)+field('新郎の呼び名','couple0','text',state.couple[0])+field('新婦の呼び名','couple1','text',state.couple[1])+'<button class="btn primary btn-wide">設定を保存</button></form></div><div class="card"><h2>リマインド</h2><p class="small muted">アプリを開いたとき・戻ったときに期限をお知らせします。</p>'+btn(state.reminders?'通知をオフにする':'通知をオンにする','notifications','','light')+'<form data-form="reminder-settings"><div class="field"><label>何日前からお知らせする？</label><select name="reminderDays">'+[[0,'当日'],[1,'1日前'],[3,'3日前'],[7,'7日前'],[14,'14日前']].map(v=>'<option value="'+v[0]+'" '+(n(state.reminderDays)===v[0]?'selected':'')+'>'+v[1]+'</option>').join('')+'</select></div><button class="btn light btn-wide" type="submit">通知タイミングを保存</button></form><p class="caption">パートナーの変更は共有接続中にリアルタイム通知。閉じている間は配信設定が必要です。</p>'+btn('パートナー通知を許可','partner-push','','light')+'</div><div class="card"><h2>保存について</h2><p class="small muted">端末に自動保存します。iPhoneの「ホーム画面に追加」前後で、ブラウザ内の保存領域が別になる場合があります。大切なデータはバックアップを保存してください。</p>'+btn('バックアップへ','more','backup')+'</div>';
+ return moreTitle('基本設定')+'<div class="caption">Version 20261108r29</div><div class="card"><form data-form="settings">'+field('挙式日','date','date',state.date,true)+field('新郎の呼び名','couple0','text',state.couple[0])+field('新婦の呼び名','couple1','text',state.couple[1])+'<button class="btn primary btn-wide">設定を保存</button></form></div><div class="card"><h2>リマインド</h2><p class="small muted">アプリを開いたとき・戻ったときに期限をお知らせします。</p>'+btn(state.reminders?'通知をオフにする':'通知をオンにする','notifications','','light')+'<form data-form="reminder-settings"><div class="field"><label>何日前からお知らせする？</label><select name="reminderDays">'+[[0,'当日'],[1,'1日前'],[3,'3日前'],[7,'7日前'],[14,'14日前']].map(v=>'<option value="'+v[0]+'" '+(n(state.reminderDays)===v[0]?'selected':'')+'>'+v[1]+'</option>').join('')+'</select></div><button class="btn light btn-wide" type="submit">通知タイミングを保存</button></form><p class="caption">パートナーの変更は共有接続中にリアルタイム通知。閉じている間は配信設定が必要です。</p>'+btn('パートナー通知を許可','partner-push','','light')+'</div><div class="card"><h2>保存について</h2><p class="small muted">端末に自動保存します。iPhoneの「ホーム画面に追加」前後で、ブラウザ内の保存領域が別になる場合があります。大切なデータはバックアップを保存してください。</p>'+btn('バックアップへ','more','backup')+'</div>';
 }
 function renderBackup(){
  return moreTitle('バックアップと書き出し')+'<div class="card"><h2>JSONバックアップ</h2><p class="small muted">ゲスト、タスク、予算、写真などを一括保存・復元します。</p><div class="page-actions">'+btn('バックアップを保存','export-json','','primary')+btn('バックアップを読み込む','import-json')+'</div><input id="import-file" type="file" accept=".json,application/json" hidden></div><div class="card"><h2>CSV書き出し</h2><p class="small muted">Excelで使える形式で項目別に保存します。</p><div class="field"><select id="csv-section">'+ARRAYS.map(k=>'<option value="'+k+'">'+e(({tasks:'タスク',guests:'ゲスト',payments:'支払い',categories:'予算項目',gifts:'ご祝儀',roles:'役割',tables:'卓',timeline:'当日進行',vendors:'業者',ideas:'アイデア',items:'持ち物',thanks:'お礼',comments:'コメント',savingsAccounts:'貯金口座',schedules:'準備予定',extras:'必要品',presents:'お祝い・お返し',plannedIncome:'入金予定'})[k]||k)+'</option>').join('')+'</select></div>'+btn('CSVを保存','export-csv','','light')+'</div><p class="caption">JSONファイルには個人情報が含まれるため、第三者には渡さず安全に保管してください。</p>';
@@ -793,7 +854,23 @@ function openSyncConfig(){
  modal('共有の接続設定',fields,'sync');
 }
 
+/**
+ * Yen amounts are typed into plain text fields: iPhone number fields silently drop
+ * full-width digits, commas and "円" (the value becomes empty and saving fails).
+ * Accepts e.g. "50000", "５００００", "50,000円", "¥50,000", "5万", "5万3000", "1.5万".
+ */
+function parseYen(raw){
+ const s=String(raw??'').normalize('NFKC').replace(/[\s,，、¥￥]|円/g,'');
+ if(s==='')return NaN;
+ const man=s.match(/^(\d+(?:\.\d+)?)万(\d*)$/);
+ if(man)return Math.round(Number(man[1])*10000+(man[2]?Number(man[2]):0));
+ return /^\d+(?:\.\d+)?$/.test(s)?Math.round(Number(s)):NaN;
+}
 function field(label,name,type='text',value='',required=false,extra=''){
+ if(type==='money'){
+  extra=extra.replace(/\s*min="0"/,'');
+  return '<div class="field"><label for="f-'+e(name)+'">'+e(label)+'</label><input id="f-'+e(name)+'" name="'+e(name)+'" type="text" inputmode="numeric" autocomplete="off" data-money="1" value="'+e(value)+'" '+(required?'required':'')+' '+extra.replace(/\s*inputmode="numeric"/,'')+'></div>';
+ }
  return '<div class="field"><label for="f-'+e(name)+'">'+e(label)+'</label><input id="f-'+e(name)+'" name="'+e(name)+'" type="'+e(type)+'" value="'+e(value)+'" '+(required?'required':'')+' '+extra+'></div>';
 }
 function area(label,name,value=''){return '<div class="field"><label for="f-'+e(name)+'">'+e(label)+'</label><textarea id="f-'+e(name)+'" name="'+e(name)+'" rows="3">'+e(value)+'</textarea></div>'}
@@ -802,7 +879,7 @@ function selectField(name,label,opts,value){return choices(label,name,opts.map(x
 function checkField(label,name,value){return '<label class="row field"><input type="checkbox" name="'+e(name)+'" '+(value?'checked':'')+'> '+e(label)+'</label>'}
 function modal(title,body,formType='',uid=''){
  dialog.classList.toggle('guest-dialog',formType==='guest'||formType==='present');
-  modalContent.innerHTML='<div class="modal-head"><h2>'+title+'</h2><button class="close-modal" type="button" data-action="close-modal" aria-label="閉じる">×</button></div><div class="modal-body">'+(formType?'<form '+(formType==='guest'||formType==='present'?'class="guest-editor" novalidate ':'')+'data-form="'+formType+'" data-id="'+e(uid)+'">'+body+'<div class="form-actions">'+(uid?'<button type="button" class="btn danger" data-action="delete" data-id="'+e(uid)+'" data-type="'+e(formType)+'">削除</button>':'')+'<button type="button" class="btn ghost" data-action="close-modal">キャンセル</button><button class="btn primary" type="submit">保存する</button></div></form>':body)+'</div>';dialog.showModal();initializeModalPager();setupReadOnlyModalPages();
+  modalContent.innerHTML='<div class="modal-head"><h2>'+title+'</h2><button class="close-modal" type="button" data-action="close-modal" aria-label="閉じる">×</button></div><div class="modal-body">'+(formType?'<form novalidate '+(formType==='guest'||formType==='present'?'class="guest-editor" ':'')+'data-form="'+formType+'" data-id="'+e(uid)+'">'+body+'<div class="form-actions">'+(uid?'<button type="button" class="btn danger" data-action="delete" data-id="'+e(uid)+'" data-type="'+e(formType)+'">削除</button>':'')+'<button type="button" class="btn ghost" data-action="close-modal">キャンセル</button><button class="btn primary" type="submit">保存する</button></div></form>':body)+'</div>';dialog.showModal();initializeModalPager();setupReadOnlyModalPages();
 }
 
 
@@ -855,7 +932,7 @@ function verifyEditorPage(index){
 function initializeModalPager(){
  editorPages=null;
  const form=dialog.querySelector('form[data-form]');
- if(!form||form.classList.contains('guest-editor')||['saving','honeymoon','category','budget-total','gift','income-forecast'].includes(form.dataset.form))return;
+ if(!form||form.classList.contains('guest-editor')||['saving','honeymoon','category','budget-total','gift','income-forecast','savings-goal'].includes(form.dataset.form))return;
  const actions=form.querySelector('.form-actions');
  if(!actions)return;
  const fields=Array.from(form.children).filter(x=>x!==actions);
@@ -909,19 +986,19 @@ function modalEdit(type,uid=''){
   title=uid?'タスクを編集':'新しいタスク';
   b=field('タスク名','title','text',x.title,true)+selectField('role','担当者',state.roles,x.role||state.myRole)+field('期限','due','date',x.due||'')+choices('優先度','priority',[['high','高い'],['normal','普通'],['low','低い']],x.priority||'normal')+area('メモ','memo',x.memo||'')+field('参考URL','url','url',x.url||'')+area('サブタスク（1行に1件）','subtasks',(x.subtasks||[]).map(s=>(s.done?'[x] ':'')+s.title).join('\n'))+'<div class="field"><label>写真添付（容量を抑えて保存）</label><input type="file" name="photo" accept="image/*"></div>'+(x.photo?'<div class="attachments"><img src="'+e(x.photo)+'" alt="添付写真">'+checkField('写真を削除','removePhoto',false)+'</div>':'');
  }else if(type==='category'){
-  title=uid?'費用を編集':'費用を追加';b=field('項目名','name','text',x.name,true)+field('見積金額（円）','estimate','number',x.estimate||0,false,'min="0"')
+  title=uid?'費用を編集':'費用を追加';b=field('項目名','name','text',x.name,true)+field('見積金額（円）','estimate','money',x.estimate||0,false,'min="0"')
    +'<details class="editor-more"><summary>契約額・予算など（任意）</summary><div class="editor-more-inner">'
-   +field('契約額（円）','contract','number',x.contract||0,false,'min="0"')
-   +field('項目別予算（円）','budget','number',x.budget||0,false,'min="0"')
-   +field('登録外の支払済額（円）','manualPaid','number',x.manualPaid||0,false,'min="0"')
+   +field('契約額（円）','contract','money',x.contract||0,false,'min="0"')
+   +field('項目別予算（円）','budget','money',x.budget||0,false,'min="0"')
+   +field('登録外の支払済額（円）','manualPaid','money',x.manualPaid||0,false,'min="0"')
    +field('アイコン','icon','text',x.icon||'♡')
    +'<p class="field-hint">支払い済み金額の二重入力に注意してください。</p></div></details>';
  }else if(type==='payment'){
-  title=uid?'支払いを編集':'支払い予定を追加';b=field('支払い内容','title','text',x.title,true)+choices('項目','category',state.categories.map(c=>[c.id,c.name]),x.category)+field('金額（円）','amount','number',x.amount||0,false,'min="0"')+field('支払期限','due','date',x.due||'')+selectField('payer','支払い担当',state.roles,x.payer||state.myRole)+checkField('支払い完了','paid',x.paid);
+  title=uid?'支払いを編集':'支払い予定を追加';b=field('支払い内容','title','text',x.title,true)+choices('項目','category',state.categories.map(c=>[c.id,c.name]),x.category)+field('金額（円）','amount','money',x.amount||0,false,'min="0"')+field('支払期限','due','date',x.due||'')+selectField('payer','支払い担当',state.roles,x.payer||state.myRole)+checkField('支払い完了','paid',x.paid);
  }else if(type==='gift'){
   title=uid?'ご祝儀を編集':'ご祝儀を追加';
    b=field('誰から','source','text',x.source||'',true,'placeholder="例：祖父母／両親"')
-    +field('金額（円）','amount','number',x.amount??'',true,'min="0" inputmode="numeric" placeholder="例：30000"')
+    +field('金額（円）','amount','money',x.amount??'',true,'min="0" inputmode="numeric" placeholder="例：30000"')
     +checkField('この金額は貯金に含まれている','inSavings',x.inSavings)
     +'<details class="editor-more" '+(x.note?'open':'')+'><summary>メモ（任意）</summary><div class="editor-more-inner">'+area('メモ','note',x.note||'')+'</div></details>';
  }else if(type==='guest'){
@@ -929,7 +1006,7 @@ function modalEdit(type,uid=''){
   b='<div class="guest-steps" role="tablist" aria-label="ゲストの入力項目">'+[['basic','基本'],['care','出欠・配慮'],['details','費用・メモ']].map((part,i)=>'<button type="button" role="tab" aria-selected="'+(i===0)+'" class="guest-step-tab '+(i===0?'active':'')+'" data-action="guest-step" data-id="'+part[0]+'">'+(i+1)+' · '+part[1]+'</button>').join('')+'</div>'
    +'<div class="guest-step-panel" data-step="basic">'+field('お名前','name','text',x.name,true)+'<div class="guest-field-grid">'+choices('関係性','relation',[['親族','親族'],['友人','友人'],['職場','職場'],['その他','その他']],x.relation||'友人')+choices('招待側','side',[['新郎側','新郎側'],['新婦側','新婦側'],['両家','両家']],x.side||'新郎側')+'</div>'+field('住所','address','text',x.address||'')+'</div>'
    +'<div class="guest-step-panel" data-step="care" hidden>'+choices('出欠','status',[['pending','未回答'],['yes','出席'],['no','欠席']],x.status||'pending')+field('アレルギー・食事の配慮','allergy','text',x.allergy||'')+'<div class="guest-switch-list">'+checkField('招待状を送付済','sent',x.sent)+checkField('お車代が必要','transport',x.transport)+checkField('宿泊が必要','stay',x.stay)+'</div></div>'
-   +'<div class="guest-step-panel" data-step="details" hidden>'+field('ご祝儀（実績・円）','gift','number',x.gift||0,false,'min="0"')+checkField('ご祝儀は貯金残高に含まれる','giftInSavings',x.giftInSavings)+field('引出物','favors','text',x.favors||'')+area('メモ','memo',x.memo||'')+'</div>';
+   +'<div class="guest-step-panel" data-step="details" hidden>'+field('ご祝儀（実績・円）','gift','money',x.gift||0,false,'min="0"')+checkField('ご祝儀は貯金残高に含まれる','giftInSavings',x.giftInSavings)+field('引出物','favors','text',x.favors||'')+area('メモ','memo',x.memo||'')+'</div>';
  }else if(type==='table'){
   title=uid?'卓を編集':'卓を追加';b=field('卓名','name','text',x.name||('卓'+(state.tables.length+1)),true)+field('人数の目安','capacity','number',x.capacity||8,false,'min="1" max="30"');
  }else if(type==='role'){
@@ -950,7 +1027,7 @@ function modalEdit(type,uid=''){
    +area('メモ','memo',x.memo||'')+checkField('完了済み','done',x.done);
  }else if(type==='extra'){
   title=uid?'必要品を編集':'追加で必要なもの';
-  b=field('必要なもの','title','text',x.title||'',true)+field('見込金額（円）','amount','number',x.amount||0,true,'min="0"')
+  b=field('必要なもの','title','text',x.title||'',true)+field('見込金額（円）','amount','money',x.amount||0,true,'min="0"')
    +field('必要になる日','due','date',x.due||'')+area('備考・購入場所','memo',x.memo||'')
    +checkField('購入・支払済み','paid',x.paid);
  }else if(type==='present'){
@@ -959,9 +1036,9 @@ function modalEdit(type,uid=''){
    +'<div class="guest-step-panel" data-step="received">'+field('くれた人','sender','text',x.sender||'',true)
    +choices('種類','kind',[['品物','品物'],['商品券','商品券'],['現金','現金'],['その他','その他']],x.kind||'品物')
    +field('何をもらった？','received','text',x.received||'',true)
-   +field('もらったものの金額・目安（円）','value','number',x.value||0,false,'min="0"')+'</div>'
+   +field('もらったものの金額・目安（円）','value','money',x.value||0,false,'min="0"')+'</div>'
    +'<div class="guest-step-panel" data-step="returned" hidden>'+field('何を返した？','returnItem','text',x.returnItem||'')
-   +field('お返し金額（円）','returnValue','number',x.returnValue||0,false,'min="0"')
+   +field('お返し金額（円）','returnValue','money',x.returnValue||0,false,'min="0"')
    +field('お返しの予定日','returnDue','date',x.returnDue||'')+field('実際のお返し日','returnDate','date',x.returnDate||'')
    +checkField('お返し済み','returned',x.returned)+area('メモ','note',x.note||'')+'</div>';
  }else if(type==='thanks'){
@@ -988,7 +1065,41 @@ async function imageData(file){
  const img=await createImageBitmap(file);const k=Math.min(1,800/Math.max(img.width,img.height)),canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(img.width*k));canvas.height=Math.max(1,Math.round(img.height*k));canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);img.close?.();
  const data=canvas.toDataURL('image/jpeg',.55);if(data.length>600000)throw Error('画像が大きすぎます。小さな写真で試してください');return data;
 }
-function values(form){const f=new FormData(form),v={};for(const [k,val] of f.entries()){if(k!=='photo')v[k]=val}return v}
+function values(form){
+ const f=new FormData(form),v={};
+ for(const [k,val] of f.entries()){if(k!=='photo')v[k]=val}
+ // Normalise yen fields once, so every save path receives plain half-width digits.
+ for(const el of form.querySelectorAll('[data-money]')){
+  const raw=String(el.value||'').trim(),yenValue=parseYen(raw);
+  v[el.name]=raw===''?'':Number.isFinite(yenValue)?String(yenValue):raw;
+ }
+ return v;
+}
+function fieldLabel(el){
+ const label=el.id?el.form?.querySelector('label[for="'+CSS.escape(el.id)+'"]'):null;
+ return (label?.textContent||el.closest('.field')?.querySelector('label')?.textContent||'必須項目').replace(/（.*?）/g,'').trim();
+}
+/** Our own check (forms use novalidate): says which field is wrong and brings it into view. */
+function formProblem(form){
+ for(const el of form.querySelectorAll('input,select,textarea')){
+  if(el.disabled||el.type==='hidden'||el.type==='file')continue;
+  const raw=String(el.value||'').trim();
+  let msg='';
+  if(el.dataset.money&&raw&&!Number.isFinite(parseYen(raw)))msg='「'+fieldLabel(el)+'」は数字で入力してください（例：50000 / 5万）';
+  else if(el.required&&el.type!=='checkbox'&&!raw)msg='「'+fieldLabel(el)+'」を入力してください';
+  else if(el.validity?.badInput)msg='「'+fieldLabel(el)+'」の形式を確認してください';
+  if(msg)return {el,msg};
+ }
+ return null;
+}
+function revealField(form,el){
+ const details=el.closest('details');if(details)details.open=true;
+ const step=el.closest('.guest-step-panel');if(step)showGuestStep(step.dataset.step);
+ if(editorPages){const i=editorPages.pages.findIndex(p=>p.contains(el));if(i>=0)showEditorPage(i)}
+ el.classList.add('field-invalid');
+ el.addEventListener('input',()=>el.classList.remove('field-invalid'),{once:true});
+ try{el.focus({preventScroll:false})}catch{}
+}
 function flBool(f,k){return f.has(k)}
 async function submit(form){
  const type=form.dataset.form,uid=form.dataset.id||'',f=new FormData(form),v=values(form);
@@ -1011,6 +1122,15 @@ async function submit(form){
   cloud={config:cfg,room,pushPublicKey:(v.pushPublicKey||'').trim()};localStorage.setItem(CLOUD_KEY,JSON.stringify(cloud));toast('設定を保存しました。接続を確認します');render();connect();return;
  }
  if(type==='comment'){const txt=(v.text||'').trim();if(!txt)return;write('comments',{id:id(),author:nameRole(state.myRole),text:txt,at:Date.now()});closeModal();toast('ひとことを残しました');return}
+ if(type==='savings-goal'){
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(v.date||'')){toast('目標日を入力してください');return}
+  const amount=v.amount===''?null:Math.max(0,n(v.amount));
+  state.savingsGoal={date:v.date,amount:amount||null};
+  save();if(syncEnabled())queueChange('settings','main',settingsRemote());announcePartnerChange('settings');
+  pageByKey.delete('money|overview');closeModal();render();
+  const p=savingsPlan();
+  toast(p.days>0&&p.need?'毎月 '+yen(p.perMonth)+' の貯金で目標に届きます':'目標を保存しました');return;
+ }
  if(type==='income-forecast'){
    if(!v.title?.trim()||v.amount===''||!Number.isFinite(Number(v.amount))||Number(v.amount)<=0||!/^\d{4}-\d{2}-\d{2}$/.test(v.date||'')){
     toast('内容・金額・入金日を入力してください');return;
@@ -1208,27 +1328,29 @@ async function handleAction(target){
  +btn('必要なもの','new-extra','','money-menu-item')
  +btn('費用の内訳','new-category','','money-menu-item')
  +btn('将来の入金予定','new-income-forecast','','money-menu-item')
+ +btn('目標日までの貯金','savings-goal','','money-menu-item')
  +'</div></details></div>');return}
  if(action==='edit-savings'){openMoneyDetails('accounts');return}
+ if(action==='savings-goal'){if(dialog.open)closeModal();savingsGoalEditor();return}
  if(action==='new-income-forecast'){if(dialog.open)closeModal();forecastIncomeEditor();return}
  if(action==='edit-income-forecast'){if(dialog.open)closeModal();forecastIncomeEditor(uid);return}
  if(action==='new-saving'){if(dialog.open)closeModal();savingEditor('',uid||'');return}
  if(action==='edit-saving'){if(dialog.open)closeModal();savingEditor(uid);return}
  if(action==='edit-honeymoon'){if(dialog.open)closeModal();const c=honeymoonCategory();modal('新婚旅行費',
  '<p class="simple-editor-intro">旅行2人分の合計額を入力してください。</p>'
- +field('旅行の総額（円）','honeymoonTotal','number',c?(forecastCat(c)||n(c.budget)):0,true,'min="0" inputmode="numeric"')
- +field('明細以外の支払済み（円）','honeymoonPaid','number',c?.manualPaid||0,false,'min="0" inputmode="numeric"')
+ +field('旅行の総額（円）','honeymoonTotal','money',c?(forecastCat(c)||n(c.budget)):0,true,'min="0" inputmode="numeric"')
+ +field('明細以外の支払済み（円）','honeymoonPaid','money',c?.manualPaid||0,false,'min="0" inputmode="numeric"')
  +'<p class="money-editor-tip">支払い明細に登録した金額は自動で集計します。</p>'
  +'<details class="editor-more"><summary>旅行予算（任意）</summary><div class="editor-more-inner">'
- +field('旅行予算（円）','honeymoonBudget','number',c?.budget||0,false,'min="0" inputmode="numeric"')
+ +field('旅行予算（円）','honeymoonBudget','money',c?.budget||0,false,'min="0" inputmode="numeric"')
  +'</div></details>','honeymoon');return}
  if(action==='budget-total'){
    if(dialog.open)closeModal();
    const f=financeSummary();
    modal('結婚式の支払い状況',
     '<div class="money-cost-editor">'
-    +field('結婚式の総額（円）','budget','number',state.budgetTotal||'',true,'min="0" inputmode="numeric" placeholder="例：4800000"')
-    +field('支払済み合計（円）','weddingPaidDirect','number',Math.max(n(state.weddingPaidDirect),f.weddingPaid),true,'min="0" inputmode="numeric" placeholder="例：500000"')
+    +field('結婚式の総額（円）','budget','money',state.budgetTotal||'',true,'min="0" inputmode="numeric" placeholder="例：4800000"')
+    +field('支払済み合計（円）','weddingPaidDirect','money',Math.max(n(state.weddingPaidDirect),f.weddingPaid),true,'min="0" inputmode="numeric" placeholder="例：500000"')
     +'<p class="money-editor-tip">これまでに払った金額の合計を入力。明細と重複しても二重計上しません。</p>'
     +'</div>','budget-total');return
   }
@@ -1268,6 +1390,10 @@ document.addEventListener('click',ev=>{
  const seat=ev.target.closest('[data-drop-table]');
  if(seat&&selectedGuest){assignGuest(selectedGuest,seat.dataset.dropTable);return}
 });
+for(const type of ['input','change'])document.addEventListener(type,ev=>{
+ const form=ev.target.closest?.('form[data-form="savings-goal"]');
+ if(form)updateSavingsGoalPreview(form);
+});
 document.addEventListener('change',async ev=>{
  const t=ev.target;
  if(t.matches('form[data-form="setup1"] [name="weddingYear"],form[data-form="setup1"] [name="weddingMonth"]')){updateSetupDays();return}
@@ -1279,6 +1405,7 @@ document.addEventListener('change',async ev=>{
  }
 });
 document.addEventListener('submit',async ev=>{const f=ev.target.closest('form[data-form]');if(!f)return;ev.preventDefault();const b=f.querySelector('button[type=submit],button:not([type])');if(b)b.disabled=true;try{
+ const problem=formProblem(f);if(problem){revealField(f,problem.el);toast(problem.msg);return}
  if(editorPages){const allValid=editorPages.pages.every((p,i)=>{const bad=Array.from(p.querySelectorAll('[required]')).some(field=>!field.checkValidity());if(bad){showEditorPage(i);verifyEditorPage(i);return false}return true});if(!allValid)return}
  await submit(f)}catch(err){console.error(err);toast('保存できませんでした: '+err.message)}finally{if(b)b.disabled=false}});
 document.addEventListener('dragstart',ev=>{const s=ev.target.closest('[data-guest]');if(s)ev.dataTransfer.setData('text/plain',s.dataset.guest)});

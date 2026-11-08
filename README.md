@@ -223,3 +223,10 @@ https://github.com/sprintershota01172-collab/HAPPY-WEDDING
 - `plannedIncome`: expected future income (name, amount and expected date) is saved and synchronized separately from `savingsAccounts` actual savings; expected funds never raise current cash or hide current shortfall.
 - Future income is visible in the money overview and can be edited/deleted from the forecast panel. After a deposit is received, register it as an actual saving and remove the forecast entry to avoid double counting in the projection.
 - Old savings, expenses and gifts remain in the same local storage key; existing data is not reset by rebranding.
+
+## 20261108r28：入金予定の保存不具合と同期停止の修正
+- 「将来の入金を登録」で、日付を正しく入力しても「内容・金額・入金日を入力してください」と表示され**保存できなかった不具合**を修正（日付チェックの正規表現の誤り）。登録・編集・削除・再起動後の復元を確認済み。
+- `firestore.rules` の許可コレクションに `plannedIncome` を追加。**Firebase共有を使う場合はFirestoreルールの再デプロイ（またはConsoleへの貼り付け・公開）が必要**です。
+- 同期キューで、サーバーに拒否された1件（例：ルール未更新の入金予定）が後続のすべての変更の送信を止めていた問題を修正。拒否されたレコードは消さずにキューへ残し、他の変更は送信を続けます。拒否が残っている間は上部の状態表示が「同期エラー」になります。
+- 変更通知・CSV書き出しに「入金予定」の表示名を追加。基本設定のバージョン表記を更新。
+- 保存キー（`happy_wedding_local_v1` ほか）とデータ構造は変更なし。CSS・JavaScript・Service Workerのキャッシュ版を `20261108r28` に更新。

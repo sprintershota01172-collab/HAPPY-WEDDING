@@ -13,16 +13,24 @@ export function queueChange(collection,id,value,deleted=false){
 async function flush(){
  if(!active||active.flushing||!navigator.onLine)return;
  active.flushing=true;
+ // Records the server refuses (e.g. Firestore rules not yet updated for a new collection)
+ // stay queued for a later retry, but must not block every other change behind them.
+ const refused=new Set();
  try{
   while(active&&navigator.onLine){
-   const i=pending.findIndex(x=>x.room===active.room);
-   if(i<0)break;
-   const item=pending[i];
+   const item=pending.find(x=>x.room===active.room&&!refused.has(x));
+   if(!item)break;
    const payload={collection:item.collection,id:item.id,value:item.value,deleted:item.deleted,updatedAt:item.updatedAt};
-   await active.setDoc(active.doc(active.db,'rooms',active.room,'records',item.collection+'_'+item.id),payload);
-   pending.splice(i,1);saveQueue();
+   try{
+    await active.setDoc(active.doc(active.db,'rooms',active.room,'records',item.collection+'_'+item.id),payload);
+   }catch(err){
+    if(err?.code==='permission-denied'||err?.code==='invalid-argument'){refused.add(item);console.warn('Cloud refused record; kept in queue',item.collection,err);continue}
+    throw err;
+   }
+   const i=pending.indexOf(item);
+   if(i>=0){pending.splice(i,1);saveQueue()}
   }
-  if(active&&active.onStatus)active.onStatus('synced');
+  if(active&&active.onStatus)active.onStatus(refused.size?'error':'synced');
  }catch(e){if(active&&active.onStatus)active.onStatus('offline');console.warn('Cloud sync queued',e)}
  finally{if(active)active.flushing=false}
 }

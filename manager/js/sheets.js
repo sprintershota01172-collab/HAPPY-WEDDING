@@ -170,6 +170,7 @@ function settingsHTML() {
   </div>
   <div class="group-head"><span>データ</span></div><div class="list">
     ${row('export-json', 'バックアップを書き出す（JSON）', 'すべてのデータを1つのファイルに保存')}
+    ${row('import-estimate', '見積書を取り込む', '見積もりファイル（JSON）から結婚式の費用項目を追加')}
     ${row('import-json', 'バックアップから復元', '書き出したJSONファイルを読み込む')}
     ${row('open-backups', '自動バックアップ', '毎日この端末に10日分を保存しています')}
     ${row('open-export', 'CSVで書き出す', '費用・支払い・ゲスト・入金など')}

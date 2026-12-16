@@ -4,7 +4,7 @@ import { compute } from './calc.js';
 import { todayISO } from './model.js';
 import { SyncEngine } from './sync.js';
 import { firestoreBackend, isRoomCode } from './firebase.js';
-import { initSheet, openSheet, closeSheet, refreshSheet, sheetOpen, toast, $, $$, fieldsHTML } from './ui.js';
+import { initSheet, openSheet, closeSheet, refreshSheet, sheetOpen, toast, $, $$, fieldsHTML, esc } from './ui.js';
 import { renderHome } from './views/home.js';
 import { renderWedding } from './views/wedding.js';
 import { renderGuests } from './views/guests.js';
@@ -13,6 +13,9 @@ import { renderFunds } from './views/funds.js';
 import * as F from './forms.js';
 import * as SH from './sheets.js';
 import { autoBackup, getBlob, blobToDataURL } from './files.js';
+import { isEstimate, planEstimate, applyEstimate } from './estimate.js';
+import { newId } from './store.js';
+import { yen } from './money.js';
 
 const PREFS_KEY = 'hwm_prefs_v1';
 const SYNC_KEY = 'hwm_sync_v1';
@@ -200,6 +203,7 @@ const ACT = {
   },
   'export-json': () => { SH.download(`wedding-money-backup_${todayISO()}.json`, JSON.stringify(store.exportJSON()), 'application/json'); toast('バックアップを書き出しました'); },
   'import-json': () => importJSON(),
+  'import-estimate': () => importJSON({ estimateOnly: true }),
   'open-backups': () => SH.openBackups(),
   'restore-backup': (d) => SH.restoreBackup(d.id),
   'open-export': () => SH.openExport(),
@@ -211,18 +215,46 @@ const ACT = {
     store.resetToSeed(); closeSheet(); toast('初期データに戻しました');
   },
 };
-function importJSON() {
+function importJSON({ estimateOnly = false } = {}) {
   const input = document.createElement('input'); input.type = 'file'; input.accept = 'application/json,.json';
   input.onchange = async () => {
-    const file = input.files[0]; if (!file) return;
+    const file = input.files[0]; input.remove(); if (!file) return;
     try {
       const json = JSON.parse(await file.text());
+      if (isEstimate(json)) { openEstimateImport(json); return; }
+      if (estimateOnly) throw new Error('見積もりファイルではありません');
       if (!confirm('バックアップの内容で、今のデータを置き換えますか？（今の状態は自動バックアップに保存されます）')) return;
       await autoBackup(store.exportJSON(), { force: true, reason: 'import' });
       store.importJSON(json, { replace: true }); closeSheet(); toast('復元しました');
     } catch (e) { toast(e.message || '読み込めませんでした'); }
   };
+  // iPhone の Safari では画面に置いていない input の選択結果が届かないことがあるため、一時的に置く
+  input.hidden = true; document.body.appendChild(input);
   input.click();
+}
+
+// 見積書の取り込み（今のデータは置き換えず、結婚式の費用項目だけ追加・更新）
+function openEstimateImport(json) {
+  let plan;
+  try { plan = planEstimate(store, json); } catch (e) { toast(e.message); return; }
+  const before = ctx().c;
+  const dep = plan.deposits.map((x) => `<span>${esc(x.d.title || '入金')} ${esc(x.d.date)}</span><span>${yen(x.d.amount)}・${x.already ? '登録済み' : x.move ? '仮の支払いを移す' : '支払い済みとして追加'}</span>`).join('');
+  openSheet({
+    title: '見積書を取り込む',
+    tall: true,
+    html: `<p class="note y" style="margin:0 0 12px">${esc(json.vendor || '')} 見積書 ${esc(json.estimateId)}（${esc(json.issued || '')}）。今のデータは置き換えず、結婚式の費用項目だけを${plan.isUpdate ? '更新します（金額は「最新見積もり」に入り、比較画面に差が出ます）' : '追加します'}。取り込む前に自動でバックアップします。</p>
+    <div class="calc-line" style="margin-bottom:12px"><span>見積もり総額</span><span>${yen(json.total)}</span><span>今の結婚式費用</span><span>${yen(before.wedding.cost)}</span>${dep}${plan.placeholder ? `<span>仮の総額項目</span><span>${plan.leftOnPlaceholder.length ? `残す（支払い ${plan.leftOnPlaceholder.length} 件あり）` : '削除して置き換え'}</span>` : ''}</div>
+    ${plan.placeholder && plan.leftOnPlaceholder.length ? '<p class="note" style="margin:0 0 12px;color:var(--danger)">仮の総額項目に支払いが残っているため削除しません。総額が二重になるので、取り込み後に支払いを移してから仮の項目を削除してください。</p>' : ''}
+    <div class="list">${plan.items.map(({ it, cur }) => `<div class="row"><div class="row-main"><div class="row-title">${esc(it.name)}</div><div class="row-sub">${esc(it.cat)}${cur ? '・更新' : ''}</div></div><div class="row-end"><span class="row-amt">${yen(it.amount)}</span></div></div>`).join('')}</div>`,
+    saveLabel: '取り込む',
+    onSave: () => {
+      autoBackup(store.exportJSON(), { force: true, reason: 'estimate' }).finally(() => {
+        try { applyEstimate(store, json, newId); closeSheet(); go('wedding'); toast(`見積書の ${json.items.length} 項目を取り込みました`); }
+        catch (e) { toast(e.message || '取り込めませんでした'); }
+      });
+      return false;
+    },
+  });
 }
 
 document.addEventListener('click', (e) => {

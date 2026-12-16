@@ -230,3 +230,25 @@ test('テスト7: 夫婦2人の端末で同期（同時編集・オフライン�
   }
   ea.stop(); eb.stop();
 });
+
+// 見積書ファイルの取り込み（架空のデータ）
+import { applyEstimate, checkEstimate } from '../js/estimate.js';
+test('見積書の取り込み: 仮の総額を置き換え、申込金を移し、2回目は重複しない', () => {
+  const s = newStore(memStorage(), 'dev-est');
+  const est = { app: 'wedding-honeymoon-manager', kind: 'estimate', estimateId: 'T1', issued: '2026-10-01', vendor: '式場', total: 1100000,
+    items: [{ key: '01', cat: '挙式費用', name: '挙式', amount: 300000 }, { key: '02', cat: '料理・飲み物', name: '料理', amount: 700000 }, { key: '03', cat: 'その他', name: '消費税', amount: 100000 }],
+    deposits: [{ date: '2026-01-10', amount: 100000, title: '申込金', itemKey: '01' }] };
+  let n = 1; const nid = () => 'np' + n++;
+  applyEstimate(s, est, nid);
+  const c = compute(snapshot(s), '2026-12-16');
+  assert.equal(c.wedding.cost, 1100000);
+  assert.equal(c.wedding.paid, 100000);
+  assert.equal(s.get('weddingItems', 'seed-w-total'), null);
+  assert.equal(s.list('payments').filter((p) => p.scope === 'wedding').length, 1);
+  applyEstimate(s, est, nid);
+  const c2 = compute(snapshot(s), '2026-12-16');
+  assert.equal(c2.wedding.cost, 1100000);
+  assert.equal(s.list('weddingItems').length, 3);
+  // 合計が合わないファイルは拒否
+  assert.throws(() => checkEstimate({ ...est, total: 1 }));
+});

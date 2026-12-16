@@ -16,6 +16,7 @@ import { autoBackup, getBlob, blobToDataURL } from './files.js';
 import { isEstimate, planEstimate, applyEstimate } from './estimate.js';
 import { newId } from './store.js';
 import { yen } from './money.js';
+import { APP_VERSION } from './version.js';
 
 const PREFS_KEY = 'hwm_prefs_v1';
 const SYNC_KEY = 'hwm_sync_v1';
@@ -283,6 +284,23 @@ autoBackup(store.exportJSON());
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { cache = null; render(); engine?.flush(); } });
 if (navigator.storage?.persist) navigator.storage.persist().catch(() => {});
 if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('./sw.js').catch(() => {});
+
+// ホーム画面に追加したアプリは、閉じても古い画面のまま再開することがある。
+// 開くたび（前面に戻るたび）に公開中の版を確かめ、新しければ読み込み直す（入力中のシートがあるときは待つ）
+async function checkUpdate() {
+  if (location.protocol === 'file:' || sheetOpen()) return;
+  try {
+    const res = await fetch('./version.json', { cache: 'no-store' });
+    if (!res.ok) return;
+    const { v } = await res.json();
+    if (!v || v === APP_VERSION || sessionStorage.getItem('hwm_reload_for') === v) return;
+    sessionStorage.setItem('hwm_reload_for', v); // 同じ版で何度も読み込み直さない
+    navigator.serviceWorker?.getRegistration().then((r) => r?.update()).catch(() => {});
+    location.reload();
+  } catch { /* 通信できないときはそのまま使う */ }
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkUpdate(); });
+setTimeout(checkUpdate, 1500);
 if (store.fresh) setTimeout(() => toast('初期データ（仮登録）を表示しています。すべて編集できます'), 600);
 
 // テスト・デバッグ用（画面からは使わない）

@@ -1,4 +1,5 @@
 // 一覧・分析・AI・設定のシート
+import { APP_VERSION } from './version.js';
 import { esc, openSheet, closeSheet, fieldsHTML, validate, toast, $ } from './ui.js';
 import { yen } from './money.js';
 import { fmtDate, daysBetween, todayISO, OWNERS, SIDES, RELS, RSVP, INCOME_TYPES } from './model.js';
@@ -182,7 +183,7 @@ function settingsHTML() {
   <div class="group-head"><span>その他</span></div><div class="list">
     ${row('reset-seed', '初期データに戻す', 'すべての入力を消して仮登録の状態に戻します（直前に自動バックアップ）')}
   </div>
-  <p class="hint muted tiny" style="margin-top:12px">データはこの端末に保存され、共有中はふたりの端末に同期されます。保存の種類：端末内・自動バックアップ・JSON書き出し。バージョン 1.0.0</p>`;
+  <p class="hint muted tiny" style="margin-top:12px">データはこの端末に保存され、共有中はふたりの端末に同期されます。保存の種類：端末内・自動バックアップ・JSON書き出し。バージョン ${APP_VERSION}</p>`;
 }
 export function editRateList() {
   const { db } = A.ctx();

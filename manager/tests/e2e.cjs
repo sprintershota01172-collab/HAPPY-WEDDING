@@ -112,6 +112,29 @@ const heroText = (page) => page.evaluate(() => document.querySelector('.hero')?.
   const pay2 = await A.evaluate(() => window.__hwm.store.list('payments').find((p) => p.local && p.cur === 'USD'));
   ok(c4c.tcost - c4.tcost === 384000 && pay2.jpy === 30075, `レート160に変更 → 未払いの予約は 384,000、支払い済みの現地支出は ${pay2.jpy} のまま`);
 
+  console.log('手入力 見積もり・支払い済み額を項目の画面で直接変える');
+  await tab(A, 'wedding'); await A.locator('.row', { hasText: '会場装花' }).first().click(); await A.waitForTimeout(400);
+  const live0 = await A.textContent('#sheet-body .live-calc');
+  await fill(A, 'final', '420,000'); await fill(A, 'paidTotal', '200000'); await A.waitForTimeout(100);
+  const live1 = (await A.textContent('#sheet-body .live-calc')).replace(/\s+/g, '');
+  ok(live1.includes('¥420,000') && live1.includes('未払い¥220,000'), `入力中に未払いをその場で計算（${live1}）`);
+  const m0 = await C(A); await save(A);
+  const m1 = await C(A);
+  const iid = await A.evaluate(() => window.__hwm.store.list('weddingItems').find((x) => x.name.includes('会場装花')).id);
+  const paidNow = await A.evaluate((id) => window.__hwm.store.list('payments').filter((p) => p.itemId === id && p.status === 'paid').reduce((a, p) => a + p.amount, 0), iid);
+  ok(paidNow === 200000 && m1.totalPaid === m0.totalPaid + 50000, `支払い済み額 150,000 → 200,000（差額50,000を記録として追加）`);
+  ok(m1.wcost === m0.wcost + 70000, `最終確定金額 420,000（見積もり350,000）が見込みに反映（結婚式費用 +${m1.wcost - m0.wcost}）`);
+  ok(m1.acc['seed-a-groom'] === m0.acc['seed-a-groom'], '手入力の差額は口座残高を勝手に減らさない');
+  await A.locator('.row', { hasText: '会場装花' }).first().click(); await A.waitForTimeout(400);
+  await fill(A, 'paidTotal', '100000'); await save(A);
+  const m2 = await C(A);
+  const paid2 = await A.evaluate((id) => window.__hwm.store.list('payments').filter((p) => p.itemId === id && p.status === 'paid').reduce((a, p) => a + p.amount, 0), iid);
+  ok(paid2 === 100000 && m2.acc['seed-a-groom'] === 520000, `支払い済み額を100,000に減らす → 記録を減らし、新郎の貯蓄も ${m2.acc['seed-a-groom']} に戻る`);
+  for (let i = 0; i < 2 && await A.locator('#sheet-cancel').isVisible(); i++) await close(A);
+  // 以降のテストのため元に戻す
+  await A.locator('.row', { hasText: '会場装花' }).first().click(); await A.waitForTimeout(400);
+  await fill(A, 'final', ''); await fill(A, 'paidTotal', '150000'); await save(A);
+
   console.log('テスト6 保存後に再読み込み');
   const before = await C(A);
   await A.reload(); await A.waitForTimeout(1200);

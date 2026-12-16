@@ -105,48 +105,107 @@ function itemPayments(itemId) {
 }
 
 // ---------- 結婚式の費用項目 ----------
-const W_FIELDS = [
+const W_INFO = [
   { k: 'name', t: 'text', label: '項目名', req: true, full: true, ph: '例 会場装花（メイン・ゲスト卓）' },
   { k: 'cat', t: 'select', label: 'カテゴリー', opts: list(WEDDING_CATS) },
   { k: 'vendor', t: 'text', label: '支払い先', ph: '例 ミライエウェディング' },
-  { k: 'initial', t: 'amount', label: '当初見積もり', req: true },
-  { k: 'latest', t: 'amount', label: '最新見積もり', hint: '空欄なら当初見積もりで計算' },
-  { k: 'final', t: 'amount', label: '最終確定金額', hint: '確定したら入力（最優先）' },
   { k: 'due', t: 'date', label: '支払い期限' },
-  { k: 'reason', t: 'text', label: '増額・減額の理由', full: true, ph: '例 ゲスト卓を8卓→10卓に変更' },
-  { k: 'method', t: 'select', label: '支払い方法', opts: [['', '未定'], ...list(METHODS)], more: true },
+  { k: 'method', t: 'select', label: '支払い方法', opts: [['', '未定'], ...list(METHODS)] },
   { k: 'unplanned', t: 'toggle', label: '予定外の追加項目', hint: '当初の予定になかった支出として分析に出します', more: true },
   { k: 'memo', t: 'textarea', label: 'メモ', more: true },
 ];
+const W_MONEY = [
+  { k: 'initial', t: 'amount', label: '当初見積もり', req: true },
+  { k: 'latest', t: 'amount', label: '最新見積もり', hint: '空欄なら当初見積もり' },
+  { k: 'final', t: 'amount', label: '最終確定金額', hint: '入れるとこれを最優先' },
+  { k: 'paidTotal', t: 'amount', label: '支払い済み額', hint: '変えると差額を支払い記録で自動調整' },
+  { k: 'reason', t: 'text', label: '増額・減額の理由', full: true, ph: '例 ゲスト卓を8卓→10卓に変更' },
+];
+const W_FIELDS = [...W_INFO, ...W_MONEY];
+
+// 支払い済み額の手入力：差額を支払い記録で調整する（支払い済みは記録の合計だけで計算するため）
+const MANUAL_PAID = '支払い済み額の手入力';
+// 減らすときは、手入力で足した差額から先に減らす
+function paidOf(itemId) {
+  const rates = A.ctx().db.rates;
+  const pays = S().list('payments').filter((p) => p.itemId === itemId && p.status === 'paid');
+  return { pays, total: pays.reduce((a, p) => a + paymentJPY(p, rates).jpy, 0) };
+}
+function paidAdjustError(itemId, target) {
+  if (target == null) return null;
+  const { pays, total } = paidOf(itemId);
+  if (target >= total) return null;
+  const reducible = pays.filter((p) => !p.cur || p.cur === 'JPY').reduce((a, p) => a + Number(p.amount || 0), 0);
+  return total - target > reducible ? '外貨で払った分は、下の「支払い」から個別に直してください' : null;
+}
+function adjustPaid(itemId, scope, target, local = false) {
+  if (target == null || !itemId) return 0;
+  const { pays, total } = paidOf(itemId);
+  const diff = target - total;
+  if (!diff) return 0;
+  S().transact((t) => {
+    if (diff > 0) {
+      t.put('payments', { id: newId(), scope, itemId, title: MANUAL_PAID, amount: diff, cur: 'JPY', jpy: null, status: 'paid', due: '', paidOn: todayISO(), accountId: 'none', payer: 'shared', method: '', local, memo: '費用の画面で支払い済み額を変えたときの差額です。口座から差し引くなら支払い元を選んでください。', files: [] });
+      return;
+    }
+    let rest = -diff;
+    const jpyPays = pays.filter((p) => !p.cur || p.cur === 'JPY').sort((a, b) => (b.title === MANUAL_PAID) - (a.title === MANUAL_PAID) || String(b.paidOn || '').localeCompare(String(a.paidOn || '')));
+    for (const p of jpyPays) {
+      if (rest <= 0) break;
+      const amt = Number(p.amount || 0);
+      if (amt <= rest) { t.remove('payments', p.id); rest -= amt; } else { t.patch('payments', p.id, { amount: amt - rest }); rest = 0; }
+    }
+  }, { label: '支払い済み額' });
+  return diff;
+}
+function liveCalcHTML() {
+  return '<div class="calc-line live-calc" aria-live="polite"></div>';
+}
+// 金額欄を変えるたびに、見込み額・未払いをその場で計算して見せる
+function bindLiveCalc(root, costOf) {
+  const box = root.querySelector('.live-calc');
+  if (!box) return;
+  const num = (k) => { const el = root.querySelector(`[data-k="${k}"]`); if (!el || el.closest('[data-show][hidden]')) return null; return String(el.value).trim() ? parseAmount(el.value) : null; };
+  const upd = () => {
+    const cost = costOf(num);
+    const paid = num('paidTotal') ?? 0;
+    const unpaid = cost == null ? null : cost - paid;
+    box.innerHTML = `<span>見込み額</span><span>${cost == null ? '—' : yen(cost)}</span><span>支払い済み</span><span class="pos">${yen(paid)}</span><span class="total">未払い</span><span class="total ${unpaid > 0 ? 'warn' : unpaid < 0 ? 'neg' : 'pos'}">${unpaid == null ? '—' : unpaid < 0 ? '払いすぎ ' + yen(-unpaid) : yen(unpaid)}</span>`;
+  };
+  root.addEventListener('input', upd); root.addEventListener('change', upd); upd();
+}
+const fs = (title, html, extra = '') => `<section class="fs"><h3 class="fs-h"><span>${title}</span>${extra}</h3>${html}</section>`;
+
 export function editWeddingItem(id, preset = {}) {
   const rec = id ? S().get('weddingItems', id) : { cat: preset.cat || WEDDING_CATS[0], method: '', unplanned: false, ...preset };
   const db = A.ctx().db;
-  const calcLine = () => {
-    if (!id) return '';
-    const c = weddingItemCalc(rec, db.payments.filter((p) => p.itemId === id), db.rates);
-    return `<div class="calc-line"><span>見込み額</span><span>${yen(c.cost)}</span><span>支払い済み</span><span class="pos">${yen(c.paid)}</span><span>支払い予定（登録済み）</span><span>${yen(c.planned)}</span><span class="total">未払い</span><span class="total warn">${yen(c.unpaid)}</span></div>`;
-  };
+  const c = id ? weddingItemCalc(rec, db.payments.filter((p) => p.itemId === id), db.rates) : null;
+  const v = { ...rec, paidTotal: id ? (c.paid || null) : null };
+  const money = fs('金額', liveCalcHTML() + fieldsHTML(W_MONEY, v), c && c.planned ? `<span class="tiny muted">支払い予定 ${yen(c.planned)}</span>` : '');
+  const info = fs('内容', fieldsHTML(W_INFO, v));
   openSheet({
     title: id ? '費用項目' : '費用項目を追加',
-    html: `${calcLine()}${id ? `<div class="btn-row" style="margin-top:8px;margin-bottom:12px"><button type="button" class="btn" data-act="item-pay" data-id="${id}" data-mode="paid">支払いを記録</button><button type="button" class="btn ghost" data-act="item-pay" data-id="${id}" data-mode="planned">支払い予定を追加</button></div>` : ''}
-      ${fieldsHTML(W_FIELDS, rec)}
-      ${id ? `<div class="sec"><div class="sec-head"><h3>支払い</h3></div>${itemPayments(id)}</div>` : ''}
-      <div class="sec">${filesBlock('weddingItems', id)}</div>
+    html: `${id ? money + info : info + money}
+      ${id ? fs('支払い', `${itemPayments(id)}<div class="btn-row"><button type="button" class="btn" data-act="item-pay" data-id="${id}" data-mode="paid">支払いを記録</button><button type="button" class="btn ghost" data-act="item-pay" data-id="${id}" data-mode="planned">支払い予定を追加</button></div>`) : ''}
+      ${fs('添付', filesBlock('weddingItems', id))}
       ${id ? `<div class="danger-zone"><button type="button" class="btn ghost" data-act="split-item" data-col="weddingItems" data-id="${id}">内訳に分ける</button><button type="button" class="btn danger" data-act="delete-witem" data-id="${id}">削除</button></div>` : ''}`,
     focus: id ? null : '[data-k="name"]',
-    onMount: hydrateFiles,
+    onMount: (root) => { hydrateFiles(root); bindLiveCalc(root, (n) => n('final') ?? n('latest') ?? n('initial')); },
     onSave: (root) => saveWeddingItem(root, id),
   });
 }
 function saveWeddingItem(root, id) {
-  const r = validate(root, W_FIELDS);
+  const r = validate(root, W_FIELDS, (x) => { const e = paidAdjustError(id, x.paidTotal); return e ? { paidTotal: e } : null; });
   if (!r.ok) return false;
-  const v = r.v;
+  const { paidTotal, ...v } = r.v;
   const base = has(v.final) ? v.final : has(v.latest) ? v.latest : v.initial;
   const cur = id ? S().get('weddingItems', id) : null;
   if (id) S().patch('weddingItems', id, { ...v, hist: histPush(cur, base) }, { label: '費用項目' });
-  else { id = newId(); S().put('weddingItems', { id, ...v, hist: histPush(null, base) }, { label: '費用項目' }); }
-  toast('保存しました');
+  else { id = newId(); S().put('weddingItems', { id, ...v, files: [], hist: histPush(null, base) }, { label: '費用項目' }); }
+  const before = paidOf(id).total;
+  const target = paidTotal === undefined ? null : (paidTotal ?? (cur ? 0 : null));
+  const diff = adjustPaid(id, 'wedding', target);
+  toast(diff ? `保存しました（支払い済み ${yen(before)} → ${yen(before + diff)}）` : '保存しました');
   return id;
 }
 export function deleteWeddingItem(id) {
@@ -155,42 +214,53 @@ export function deleteWeddingItem(id) {
 }
 
 // ---------- 旅行の費用項目 ----------
-const T_FIELDS = [
+const T_INFO = [
   { k: 'name', t: 'text', label: '項目名', req: true, full: true, ph: '例 ホノルル往復航空券' },
   { k: 'cat', t: 'select', label: 'カテゴリー', opts: list(TRIP_CATS) },
   { k: 'phase', t: 'chips', label: '区分', opts: [['booking', '旅行前の予約費用'], ['local', '旅行中の現地支出']] },
-  { k: 'budget', t: 'amount', label: '予算（円）' },
-  { k: 'booked', t: 'money', cur: 'cur', label: '予約金額', show: 'phase=booking', hint: '外貨なら通貨を選択' },
   { k: 'vendor', t: 'text', label: '予約先', ph: '例 JAL公式サイト' },
   { k: 'ref', t: 'text', label: '予約番号', show: 'phase=booking' },
   { k: 'status', t: 'select', label: '予約状況', opts: list(TRIP_STATUS), show: 'phase=booking' },
   { k: 'method', t: 'select', label: '支払い方法', opts: [['', '未定'], ...list(METHODS)], more: true },
   { k: 'memo', t: 'textarea', label: 'メモ', more: true },
 ];
+const T_MONEY = [
+  { k: 'budget', t: 'amount', label: '予算（円）' },
+  { k: 'booked', t: 'money', cur: 'cur', label: '予約金額', full: true, show: 'phase=booking', hint: '外貨なら通貨を選択' },
+  { k: 'paidTotal', t: 'amount', label: '支払い済み額（円）', show: 'phase=booking&cur=JPY', hint: '変えると差額を支払い記録で自動調整' },
+];
+const T_FIELDS = [...T_INFO, ...T_MONEY];
 export function editTripItem(id, preset = {}) {
   const rec = id ? S().get('tripItems', id) : { cat: preset.phase === 'local' ? '食事' : '航空券', phase: preset.phase || 'booking', cur: A.prefs.tripCur || 'JPY', status: '未予約', ...preset };
   const db = A.ctx().db;
-  let line = '';
-  if (id) {
-    const c = tripItemCalc(rec, db.payments.filter((p) => p.itemId === id), db.rates, { ended: db.trip.ret && todayISO() > db.trip.ret });
-    line = `<div class="calc-line"><span>見込み額（円）</span><span>${yen(c.cost)}</span>${rec.cur && rec.cur !== 'JPY' && has(rec.booked) ? `<span>未払いの外貨</span><span>${fmtCur(c.remainingCur, rec.cur)}</span>` : ''}<span>支払い済み</span><span class="pos">${yen(c.paid)}</span><span class="total">未払い</span><span class="total warn">${yen(c.unpaid)}</span>${c.budget ? `<span>予算との差</span><span class="${c.over > 0 ? 'neg' : 'pos'}">${yen(c.over, { sign: true })}</span>` : ''}</div>`;
-  }
+  const c = id ? tripItemCalc(rec, db.payments.filter((p) => p.itemId === id), db.rates, { ended: db.trip.ret && todayISO() > db.trip.ret }) : null;
+  const v = { ...rec, paidTotal: c && c.paid ? c.paid : null };
+  const foreign = rec.cur && rec.cur !== 'JPY';
+  const fixed = c && (foreign || rec.phase === 'local') ? `<div class="calc-line" style="margin-bottom:12px"><span>見込み額（円）</span><span>${yen(c.cost)}</span>${foreign && has(rec.booked) ? `<span>未払いの外貨</span><span>${fmtCur(c.remainingCur, rec.cur)}</span>` : ''}<span>支払い済み</span><span class="pos">${yen(c.paid)}</span><span class="total">未払い</span><span class="total warn">${yen(c.unpaid)}</span>${c.budget ? `<span>予算との差</span><span class="${c.over > 0 ? 'neg' : 'pos'}">${yen(c.over, { sign: true })}</span>` : ''}</div>` : '';
+  const money = fs('金額', (fixed || liveCalcHTML()) + fieldsHTML(T_MONEY, v));
+  const info = fs('内容', fieldsHTML(T_INFO, v));
+  const payBtns = id ? `<div class="btn-row"><button type="button" class="btn" data-act="item-pay" data-id="${id}" data-mode="paid">${rec.phase === 'local' ? '支出を記録' : '支払いを記録'}</button>${rec.phase === 'local' ? '' : `<button type="button" class="btn ghost" data-act="item-pay" data-id="${id}" data-mode="planned">支払い予定を追加</button>`}</div>` : '';
   openSheet({
     title: id ? '旅行の費用' : '旅行の費用を追加',
-    html: `${line}${id ? `<div class="btn-row" style="margin-top:8px;margin-bottom:12px"><button type="button" class="btn" data-act="item-pay" data-id="${id}" data-mode="paid">${rec.phase === 'local' ? '支出を記録' : '支払いを記録'}</button>${rec.phase === 'local' ? '' : `<button type="button" class="btn ghost" data-act="item-pay" data-id="${id}" data-mode="planned">支払い予定を追加</button>`}</div>` : ''}
-      ${fieldsHTML(T_FIELDS, rec)}
-      ${id ? `<div class="sec"><div class="sec-head"><h3>支払い</h3></div>${itemPayments(id)}</div>` : ''}
-      <div class="sec">${filesBlock('tripItems', id)}</div>
+    html: `${id ? money + info : info + money}
+      ${id ? fs('支払い', itemPayments(id) + payBtns) : ''}
+      ${fs('添付', filesBlock('tripItems', id))}
       ${id ? `<div class="danger-zone"><button type="button" class="btn ghost" data-act="split-item" data-col="tripItems" data-id="${id}">内訳に分ける</button><button type="button" class="btn danger" data-act="delete-titem" data-id="${id}">削除</button></div>` : ''}`,
     focus: id ? null : '[data-k="name"]',
-    onMount: hydrateFiles,
+    onMount: (root) => {
+      hydrateFiles(root);
+      if (!fixed) bindLiveCalc(root, (n) => { const cur = root.querySelector('[data-k="cur"]')?.value || 'JPY'; if (cur !== 'JPY') return null; return n('booked') ?? n('budget'); });
+    },
     onSave: (root) => saveTripItem(root, id),
   });
 }
 function saveTripItem(root, id) {
-  const r = validate(root, T_FIELDS, (v) => (v.phase === 'booking' && v.booked == null && v.budget == null ? { budget: '予算か予約金額のどちらかを入力してください' } : null));
+  const r = validate(root, T_FIELDS, (x) => {
+    if (x.phase === 'booking' && x.booked == null && x.budget == null) return { budget: '予算か予約金額のどちらかを入力してください' };
+    const e = paidAdjustError(id, x.paidTotal); return e ? { paidTotal: e } : null;
+  });
   if (!r.ok) return false;
-  const v = { ...r.v };
+  const { paidTotal, ...v } = r.v;
   if (v.phase === 'local') { v.booked = null; v.cur = v.cur || 'JPY'; }
   if (v.budget == null) v.budget = 0;
   if (v.cur && v.cur !== 'JPY') A.prefs.tripCur = v.cur;
@@ -201,8 +271,11 @@ function saveTripItem(root, id) {
   const cur = id ? S().get('tripItems', id) : null;
   if (id) S().patch('tripItems', id, { ...v, hist: histPush(cur, cost) }, { label: '旅行の費用' });
   else { id = newId(); S().put('tripItems', { id, ...v, files: [], hist: histPush(null, cost) }, { label: '旅行の費用' }); }
+  const before = paidOf(id).total;
+  const target = paidTotal === undefined ? null : (paidTotal ?? (cur ? 0 : null));
+  const diff = adjustPaid(id, 'trip', target);
   if (v.cur && v.cur !== 'JPY' && !(snap.rates[v.cur] > 0)) setTimeout(() => editRate(v.cur), 50);
-  toast('保存しました');
+  toast(diff ? `保存しました（支払い済み ${yen(before)} → ${yen(before + diff)}）` : '保存しました');
   return id;
 }
 export function deleteTripItem(id) {

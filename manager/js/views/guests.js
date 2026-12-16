@@ -14,7 +14,7 @@ export function renderGuests(ctx) {
   const side = (k) => g.bySide[k] || { expected: 0, received: 0, forecast: 0, people: 0 };
 
   const head = `
-  <div class="summary">
+  <div class="panel"><div class="summary">
     <div class="stat"><span class="k">予想総額</span><span class="v">${yen(g.expectedTotal)}</span></div>
     <div class="stat"><span class="k">受取総額</span><span class="v pos">${yen(g.received)}</span></div>
     <div class="stat"><span class="k">未受取</span><span class="v warn">${yen(g.outstanding)}</span></div>
@@ -24,7 +24,7 @@ export function renderGuests(ctx) {
     <div class="stat"><span class="k">新郎側（受取／見込み）</span><span class="v">${yen(side('groom').received)} <span class="t">/ ${yen(side('groom').forecast)}</span></span></div>
     <div class="stat"><span class="k">新婦側（受取／見込み）</span><span class="v">${yen(side('bride').received)} <span class="t">/ ${yen(side('bride').forecast)}</span></span></div>
   </div>
-  <div class="summary-note" style="margin-top:6px"><span>${Object.entries(RELS).map(([k, l]) => g.byRel[k] ? `${l} ${yen(g.byRel[k].forecast)}` : '').filter(Boolean).join('　') || '属性別の合計は、ゲストを登録すると表示されます'}</span></div>
+  <div class="summary-note" style="margin-top:6px"><span>${Object.entries(RELS).map(([k, l]) => g.byRel[k] ? `${l} ${yen(g.byRel[k].forecast)}` : '').filter(Boolean).join('　') || '属性別の合計は、ゲストを登録すると表示されます'}</span></div></div>
   <div class="filter" role="group" aria-label="絞り込み" style="margin-top:12px">${GUEST_FILTERS.map(([k, l]) => `<button data-act="gfilter" data-v="${k}" aria-pressed="${f === k}">${l}</button>`).join('')}</div>`;
 
   if (!db.guests.length) {

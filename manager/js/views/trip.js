@@ -2,7 +2,7 @@ import { esc } from '../ui.js';
 import { yen, fmtCur } from '../money.js';
 import { fmtDate, daysBetween, TRIP_CATS } from '../model.js';
 import { paymentJPY } from '../calc.js';
-import { summaryBar } from './wedding.js';
+import { summaryBar, itemCard } from './wedding.js';
 
 export function renderTrip(ctx) {
   const { c, db, ui } = ctx;
@@ -18,14 +18,14 @@ export function renderTrip(ctx) {
     <div class="meta">${t.depart ? fmtDate(t.depart, { week: true, year: true }) : '出発日未設定'} → ${t.ret ? fmtDate(t.ret, { week: true }) : '帰国日未設定'}${nights !== null ? `（${nights}泊${nights + 1}日）` : ''}・${esc(t.travelers || 2)}名</div>
     ${kv.length ? `<div class="kv">${kv.map(([k, v]) => `<span>${k}</span><span>${esc(v)}</span>`).join('')}</div>` : '<div class="meta" style="margin-top:4px">タップしてフライト・ホテル・予約番号を登録</div>'}
   </button>
-  <div class="summary" style="margin-top:12px">
+  <div class="panel" style="margin-top:12px"><div class="summary">
     <div class="stat"><span class="k">予算</span><span class="v">${yen(tr.budget)}</span></div>
     <div class="stat"><span class="k">見込み</span><span class="v ${tr.left < 0 ? 'neg' : ''}">${yen(tr.cost)}</span></div>
     <div class="stat"><span class="k">支払い済み</span><span class="v pos">${yen(tr.paid)}</span></div>
     <div class="stat"><span class="k">現地支出</span><span class="v">${yen(tr.localSpent)}</span></div>
   </div>
   ${summaryBar(tr.cost, tr.paid, tr.budget)}
-  <div class="summary-note"><span>${tr.left >= 0 ? `使える残り予算 ${yen(tr.left)}` : `<span class="neg">予算超過 ${yen(-tr.left)}</span>`}</span><span>予約 ${yen(tr.bookingCost)}・現地 ${yen(Math.max(tr.localBudget, tr.localSpent))}</span></div>
+  <div class="summary-note"><span>${tr.left >= 0 ? `使える残り予算 ${yen(tr.left)}` : `<span class="neg">予算超過 ${yen(-tr.left)}</span>`}</span><span>予約 ${yen(tr.bookingCost)}・現地 ${yen(Math.max(tr.localBudget, tr.localSpent))}</span></div></div>
   <div class="toolbar">
     <div class="seg" role="group" aria-label="表示"><button data-act="tview" data-v="booking" aria-pressed="${view === 'booking'}">予約費用</button><button data-act="tview" data-v="local" aria-pressed="${view === 'local'}">現地支出</button><button data-act="tview" data-v="days" aria-pressed="${view === 'days'}">日別予算</button></div>
   </div>
@@ -36,8 +36,8 @@ export function renderTrip(ctx) {
     html += items.length ? `<div class="list">${items.map((x) => {
       const { it, c: ic } = x;
       const curTxt = it.booked != null && it.booked !== '' && it.cur && it.cur !== 'JPY' ? fmtCur(it.booked, it.cur) + '・' : '';
-      const st = ic.unpaid <= 0 && ic.cost > 0 ? '<span class="chip paid">支払い完了</span>' : ic.paid > 0 ? `<span class="tiny muted">残り ${yen(ic.unpaid)}</span>` : '<span class="chip unpaid">未払い</span>';
-      return `<button class="row" data-act="edit-titem" data-id="${it.id}"><div class="row-main"><div class="row-title">${esc(it.name)}</div><div class="row-sub">${esc(curTxt + [it.cat, it.vendor, it.ref ? '予約番号 ' + it.ref : '', it.status].filter(Boolean).join('・'))}${ic.over > 0 ? ` <span class="neg">予算超過 ${yen(ic.over)}</span>` : ''}</div><div class="bar"><i class="p" style="width:${ic.cost ? (ic.paid / ic.cost) * 100 : 0}%"></i></div></div><div class="row-end"><span class="row-amt">${yen(ic.cost)}</span>${st}</div></button>`;
+      const st = ic.unpaid <= 0 && ic.cost > 0 ? '<span class="chip paid">支払い完了</span>' : ic.paid > 0 ? '<span class="chip unpaid">一部支払い</span>' : '<span class="chip unpaid">未払い</span>';
+      return itemCard({ act: 'edit-titem', id: it.id, title: esc(it.name), sub: esc(curTxt + [it.cat, it.vendor, it.ref ? '予約番号 ' + it.ref : '', it.status].filter(Boolean).join('・')) + (ic.over > 0 ? ` <span class="neg">予算超過 ${yen(ic.over)}</span>` : ''), status: st, cost: ic.cost, paid: ic.paid, unpaid: ic.unpaid, costLabel: '見込み' });
     }).join('')}</div>` : '';
     html += `<div class="btn-row"><button class="btn ghost" data-act="add-titem" data-phase="booking">予約費用を追加</button></div>`;
   } else if (view === 'local') {
@@ -57,7 +57,7 @@ export function renderTrip(ctx) {
     const maxv = Math.max(1, ...c.days.map((d) => Math.max(d.budget, d.spent)));
     const totalB = c.days.reduce((a, d) => a + d.budget, 0); const totalS = c.days.reduce((a, d) => a + d.spent, 0);
     html += c.days.length ? `<div class="summary-note" style="margin-bottom:4px"><span>日別予算の合計 ${yen(totalB)}</span><span>使った額 ${yen(totalS)}</span></div>
-      ${c.days.map((d, i) => `<button class="day" data-act="edit-day" data-id="${d.d.id}"><div class="row-date"><b>${i + 1}日目</b><span>${fmtDate(d.d.date, { week: true })}</span></div><div style="min-width:0"><div class="row-title">${esc(d.d.label || '')}</div><div class="bar"><i class="${d.over ? 'o' : 'p'}" style="width:${(d.spent / maxv) * 100}%"></i></div></div><div class="row-end"><span class="row-amt ${d.over ? 'neg' : ''}">${yen(d.spent)}</span><span class="tiny muted">予算 ${d.budget ? yen(d.budget) : '未設定'}</span></div></button>`).join('')}
+      <div class="list">${c.days.map((d, i) => `<button class="day" data-act="edit-day" data-id="${d.d.id}"><div class="row-date"><b>${i + 1}日目</b><span>${fmtDate(d.d.date, { week: true })}</span></div><div style="min-width:0"><div class="row-title">${esc(d.d.label || '')}</div><div class="bar"><i class="${d.over ? 'o' : 'p'}" style="width:${(d.spent / maxv) * 100}%"></i></div></div><div class="row-end"><span class="row-amt ${d.over ? 'neg' : ''}">${yen(d.spent)}</span><span class="tiny muted">予算 ${d.budget ? yen(d.budget) : '未設定'}</span></div></button>`).join('')}</div>
       <div class="btn-row"><button class="btn ghost" data-act="rebuild-days">旅行日程から日を作り直す</button></div>`
       : `<div class="empty"><p>出発日と帰国日から、日ごとの予算表を作ります。</p><button class="btn" data-act="rebuild-days">日別予算を作る</button></div>`;
   }

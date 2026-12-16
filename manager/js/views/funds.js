@@ -13,7 +13,7 @@ export function renderFunds(ctx) {
   const accRow = (x) => `<button class="row" data-act="edit-account" data-id="${x.a.id}"><div class="row-main"><div class="row-title">${esc(x.a.name)}</div><div class="row-sub">${OWNERS[x.a.owner] || ''}・${x.a.kind === 'invest' ? '換金が必要' : 'すぐ使える'}</div></div><div class="row-end"><span class="row-amt ${x.balance < 0 ? 'neg' : ''}">${yen(x.balance)}</span></div></button>`;
 
   return `
-  <div class="summary">
+  <div class="panel"><div class="summary">
     <div class="stat"><span class="k">使える現金</span><span class="v">${yen(c.cash)}</span></div>
     <div class="stat"><span class="k">投資資産</span><span class="v">${yen(c.invest)}</span></div>
     <div class="stat"><span class="k">入金予定</span><span class="v">${yen(c.firmIncome + c.tentativeIncome)}</span></div>
@@ -24,7 +24,7 @@ export function renderFunds(ctx) {
     <span>− 使える現金</span><span>${yen(c.cash)}</span>
     <span>− 確定している入金予定</span><span>${yen(c.firmIncome)}</span>
     <span class="total">${c.needAdditional > 0 ? '不足（必要追加資金）' : '余裕'}</span><span class="total ${c.needAdditional > 0 ? 'neg' : 'pos'}">${yen(Math.abs(c.needAdditional))}</span>
-  </div>
+  </div></div>
   <div class="summary-note" style="margin-top:4px"><span>見込みの入金 ${yen(c.tentativeIncome)}・未受取のご祝儀 ${yen(c.gifts.outstanding)} は含めていません</span></div>
 
   <div class="sec"><div class="sec-head"><h2>現金・預金</h2><button class="link" data-act="add-account">口座を追加</button></div>

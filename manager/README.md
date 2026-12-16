@@ -5,7 +5,7 @@
 
 - 開く: `https://sprintershota01172-collab.github.io/HAPPY-WEDDING/manager/`（GitHub Pages が有効な場合）
 - iPhone: Safari で開き「共有」→「ホーム画面に追加」
-- ビルド不要（素の HTML / CSS / ES Modules）
+- ビルド不要（素の HTML / CSS / ES Modules）。main ブランチに入れると GitHub Pages の「pages build and deployment」で公開されます
 
 ## 画面
 

@@ -1,0 +1,232 @@
+// node --test manager/tests/
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { parseAmount, toJPY, parseRate } from '../js/money.js';
+import { compute } from '../js/calc.js';
+import { Store, snapshot, mergeRecord } from '../js/store.js';
+import { SyncEngine, MemoryServer } from '../js/sync.js';
+
+const TODAY = '2026-12-16';
+function memStorage() { const m = new Map(); return { get: (k) => m.get(k) ?? null, set: (k, v) => m.set(k, v), m }; }
+function newStore(storage = memStorage(), deviceId = 'devA') { return new Store({ storage, deviceId }); }
+const calc = (store) => compute(snapshot(store), TODAY);
+
+test('金額入力: 全角・カンマ・円・万に対応し、不正値は拒否', () => {
+  assert.equal(parseAmount('５００００'), 50000);
+  assert.equal(parseAmount('50,000円'), 50000);
+  assert.equal(parseAmount('¥50,000'), 50000);
+  assert.equal(parseAmount('5万'), 50000);
+  assert.equal(parseAmount('64万5000'), 645000);
+  assert.equal(parseAmount('1.5万'), 15000);
+  assert.equal(parseAmount('12.5'), 13); // 円は整数に四捨五入
+  assert.equal(parseAmount('12.345', { decimals: 2 }), 12.35);
+  assert.equal(parseAmount('-100'), null);
+  assert.equal(parseAmount('abc'), null);
+  assert.equal(parseAmount(''), null);
+  assert.equal(parseRate('152.30'), 152.3);
+  assert.equal(parseRate('0'), null);
+});
+
+test('初期データの計算（仮登録の値）', () => {
+  const c = calc(newStore());
+  assert.equal(c.wedding.budget, 4800000);
+  assert.equal(c.trip.budget, 980000);
+  assert.equal(c.totalBudget, 5780000);
+  assert.equal(c.wedding.paid, 100000);
+  assert.equal(c.trip.paid, 180000);
+  assert.equal(c.totalPaid, 280000);
+  assert.equal(c.totalUnpaid, 5780000 - 280000);
+  assert.equal(c.cash, 620000 + 1000000); // 投資は現金に含めない
+  assert.equal(c.invest, 800000);
+  assert.equal(c.firmIncome, 1800000); // 親の援助（確定予定）
+  assert.equal(c.tentativeIncome, 800000); // ボーナスは見込み
+  assert.equal(c.support, 1800000);
+  assert.equal(c.finalBurden, 5780000 - 0 - 1800000);
+  assert.equal(c.needAdditional, 5500000 - 1620000 - 1800000);
+});
+
+test('テスト1: 結婚式の費用を追加すると総額が増える', () => {
+  const s = newStore();
+  const before = calc(s);
+  s.put('weddingItems', { id: 'w1', cat: '装花', name: '会場装花', initial: 250000, latest: 280000, final: null, hist: [] });
+  const after = calc(s);
+  assert.equal(after.wedding.cost - before.wedding.cost, 280000); // 最新見積もりが優先
+  assert.equal(after.totalCost - before.totalCost, 280000);
+  assert.equal(after.wedding.left, 4800000 - (4800000 + 280000));
+  assert.equal(after.increases[0].it.id, 'w1');
+  assert.equal(after.increases[0].c.diff, 30000);
+  s.patch('weddingItems', 'w1', { final: 300000 });
+  assert.equal(calc(s).wedding.cost - before.wedding.cost, 300000); // 確定金額が最優先
+});
+
+test('テスト2: 支払い済み金額の変更で残額が正しく変わる', () => {
+  const s = newStore();
+  s.put('weddingItems', { id: 'w1', cat: '写真・映像', name: '写真', initial: 300000, hist: [] });
+  s.put('payments', { id: 'p1', scope: 'wedding', itemId: 'w1', amount: 100000, cur: 'JPY', status: 'paid', paidOn: '2026-12-10', accountId: 'seed-a-bride' });
+  let x = calc(s).wItems.find((v) => v.it.id === 'w1').c;
+  assert.deepEqual([x.cost, x.paid, x.unpaid], [300000, 100000, 200000]);
+  s.patch('payments', 'p1', { amount: 150000 });
+  x = calc(s).wItems.find((v) => v.it.id === 'w1').c;
+  assert.deepEqual([x.cost, x.paid, x.unpaid], [300000, 150000, 150000]);
+  // 予定の支払いは支払い済みに含めない
+  s.put('payments', { id: 'p2', scope: 'wedding', itemId: 'w1', amount: 50000, cur: 'JPY', status: 'planned', due: '2027-01-10' });
+  x = calc(s).wItems.find((v) => v.it.id === 'w1').c;
+  assert.deepEqual([x.paid, x.unpaid, x.planned, x.unscheduled], [150000, 150000, 50000, 100000]);
+  // 見積もりを超えて払ったら、見込み額は支払い額に合わせ、未払いはマイナスにならない
+  s.patch('payments', 'p1', { amount: 350000 });
+  x = calc(s).wItems.find((v) => v.it.id === 'w1').c;
+  assert.equal(x.cost, 350000); assert.equal(x.unpaid, 0); assert.equal(x.overpaid, true);
+});
+
+test('テスト3: ご祝儀を追加すると自己負担額が減る（予想→実額で更新）', () => {
+  const s = newStore();
+  const base = calc(s).finalBurden;
+  s.put('guests', { id: 'g1', name: '佐藤 健', side: 'groom', rel: 'friend', count: 1, rsvp: 'yes', expected: 30000, actual: null, received: false });
+  s.put('guests', { id: 'g2', name: '田中家', side: 'bride', rel: 'family', count: 3, rsvp: 'yes', expected: 100000, actual: null, received: false });
+  s.put('guests', { id: 'g3', name: '欠席の友人', side: 'bride', rel: 'friend', count: 1, rsvp: 'no', expected: 30000 });
+  let c = calc(s);
+  assert.equal(c.gifts.forecast, 130000); // 欠席は0
+  assert.equal(c.finalBurden, base - 130000);
+  s.patch('guests', 'g1', { received: true, actual: 50000, accountId: 'seed-a-hand' });
+  c = calc(s);
+  assert.equal(c.gifts.received, 50000);
+  assert.equal(c.gifts.outstanding, 100000);
+  assert.equal(c.gifts.forecast, 150000);
+  assert.equal(c.finalBurden, base - 150000);
+  assert.equal(c.gifts.bySide.groom.received, 50000);
+  assert.equal(c.gifts.bySide.bride.forecast, 100000);
+  assert.equal(c.gifts.byRel.family.expected, 100000);
+  // 受け取ったご祝儀は預け先の口座残高に1回だけ入る
+  assert.equal(c.accounts.find((a) => a.a.id === 'seed-a-hand').balance, 50000);
+  assert.equal(c.cash, 1620000 + 50000);
+});
+
+test('テスト4: 外貨の支出を円換算（未払いは現在レート、支払い済みは確定円額）', () => {
+  assert.equal(toJPY(123.45, 152.3), 18801); // 18801.435 → 18801
+  assert.equal(toJPY(0.1, 150.5), 15); // 15.05 → 15
+  assert.equal(toJPY(10.01, 149.95), 1501); // 1500.9995 → 1501（浮動小数の誤差なし）
+  assert.equal(toJPY(1.15, 100), 115);
+  const s = newStore();
+  s.put('rates', { id: 'USD', rate: 150 });
+  s.put('tripItems', { id: 't1', cat: 'ホテル', name: 'ホテル', phase: 'booking', budget: 400000, booked: 2500, cur: 'USD', hist: [] });
+  let x = calc(s).tItems.find((v) => v.it.id === 't1').c;
+  assert.equal(x.cost, 375000);
+  s.put('payments', { id: 'p1', scope: 'trip', itemId: 't1', amount: 1000, cur: 'USD', jpy: 151230, status: 'paid', paidOn: '2026-12-15', accountId: 'seed-a-groom' });
+  s.patch('rates', 'USD', { rate: 155 });
+  x = calc(s).tItems.find((v) => v.it.id === 't1').c;
+  assert.equal(x.paid, 151230); // 支払い済みはレート変更の影響を受けない
+  assert.equal(x.cost, 151230 + 232500); // 残り1500ドル × 155
+  // 現地支出（日別）
+  s.put('tripItems', { id: 't2', cat: '食事', name: '食事', phase: 'local', budget: 60000, cur: 'USD', hist: [] });
+  s.put('payments', { id: 'p2', scope: 'trip', itemId: 't2', amount: 85.5, cur: 'USD', jpy: toJPY(85.5, 155), status: 'paid', paidOn: '2027-02-22', local: true, accountId: 'seed-a-hand' });
+  const c = calc(s);
+  assert.equal(c.trip.localSpent, 13253); // 85.5 × 155 = 13252.5 → 13253
+  assert.equal(c.tItems.find((v) => v.it.id === 't2').c.cost, 60000); // 旅行中は予算と実績の大きい方
+  assert.equal(c.days.find((d) => d.d.date === '2027-02-22').spent, 13253);
+});
+
+test('テスト5: 貯蓄から支払うと口座残高と未払いが両方正しく変わる（二重計上なし）', () => {
+  const s = newStore();
+  s.put('weddingItems', { id: 'w1', cat: 'ウェディングドレス', name: 'ドレス', initial: 400000, hist: [] });
+  const before = calc(s);
+  s.put('payments', { id: 'p1', scope: 'wedding', itemId: 'w1', amount: 200000, cur: 'JPY', status: 'paid', paidOn: '2026-12-16', accountId: 'seed-a-bride' });
+  const after = calc(s);
+  assert.equal(after.accounts.find((a) => a.a.id === 'seed-a-bride').balance, 800000);
+  assert.equal(after.cash, before.cash - 200000);
+  assert.equal(after.totalUnpaid, before.totalUnpaid - 200000);
+  assert.equal(after.totalCost, before.totalCost); // 総費用は変わらない
+  assert.equal(after.needAdditional, before.needAdditional); // 現金も未払いも同額減る
+  // 資金移動・換金は合計を変えない
+  s.put('transfers', { id: 'tr1', from: 'seed-a-groom-inv', to: 'seed-a-groom', amount: 300000, date: '2026-12-16' });
+  const moved = calc(s);
+  assert.equal(moved.cash, after.cash + 300000);
+  assert.equal(moved.invest, after.invest - 300000);
+  assert.equal(moved.cash + moved.invest, after.cash + after.invest);
+  // 入金予定 → 入金済み：予定から外れて残高に1回だけ入る
+  s.patch('incomes', 'seed-i-bonus', { status: 'received', actAmount: 750000, actDate: '2026-12-25', accountId: 'seed-a-groom' });
+  const got = calc(s);
+  assert.equal(got.tentativeIncome, 0);
+  assert.equal(got.cash, moved.cash + 750000);
+  // 口座から差し引かない支払い（登録前に支払い済み）は残高を変えない
+  s.put('payments', { id: 'p2', scope: 'wedding', itemId: 'w1', amount: 10000, cur: 'JPY', status: 'paid', paidOn: '2026-12-01', accountId: 'none' });
+  assert.equal(calc(s).cash, got.cash);
+});
+
+test('テスト6: 保存後に読み込み直してもデータと計算結果が同じ', () => {
+  const storage = memStorage();
+  const a = newStore(storage);
+  a.put('weddingItems', { id: 'w1', cat: '装花', name: '装花', initial: 200000, hist: [] });
+  a.put('guests', { id: 'g1', name: '山本', side: 'bride', rel: 'work', rsvp: 'yes', expected: 30000 });
+  a.remove('weddingItems', 'seed-w-total');
+  const c1 = calc(a);
+  const b = newStore(storage); // 再起動
+  const c2 = calc(b);
+  assert.equal(b.fresh, false);
+  assert.equal(c2.totalCost, c1.totalCost);
+  assert.equal(c2.finalBurden, c1.finalBurden);
+  assert.equal(b.get('weddingItems', 'seed-w-total'), null);
+  assert.equal(b.list('guests').length, 1);
+});
+
+test('統合: 別々の欄を同時に直すと両方残り、同じ欄は後の変更が勝つ', () => {
+  const base = { id: 'x', a: 1, b: 1, _t: { a: '1', b: '1' } };
+  const m = mergeRecord({ ...base, a: 2, _t: { a: '3', b: '1' } }, { ...base, b: 5, _t: { a: '1', b: '4' } });
+  assert.equal(m.a, 2); assert.equal(m.b, 5);
+  const m2 = mergeRecord({ ...base, a: 2, _t: { a: '3', b: '1' } }, { ...base, a: 9, _t: { a: '5', b: '1' } });
+  assert.equal(m2.a, 9);
+});
+
+const tick = () => new Promise((r) => setTimeout(r, 5));
+async function settle() { for (let i = 0; i < 20; i++) await tick(); }
+
+test('テスト7: 夫婦2人の端末で同期（同時編集・オフライン・削除）', async () => {
+  const server = new MemoryServer();
+  const A = newStore(memStorage(), 'groomPhone');
+  const B = newStore(memStorage(), 'bridePhone');
+  // 新郎が先に入力してから共有を始める
+  A.put('weddingItems', { id: 'w1', cat: '装花', name: '装花', initial: 200000, hist: [] });
+  let online = true;
+  const ea = new SyncEngine(A, server.backend(), { isOnline: () => online }).start();
+  const eb = new SyncEngine(B, server.backend()).start();
+  await settle();
+  assert.equal(B.get('weddingItems', 'w1').initial, 200000);
+  assert.equal(calc(A).totalCost, calc(B).totalCost);
+
+  // 同時編集: 新郎は最新見積もり、新婦は支払い先を同じ項目で編集
+  A.patch('weddingItems', 'w1', { latest: 230000 });
+  B.patch('weddingItems', 'w1', { vendor: 'フローラ花店' });
+  await settle();
+  for (const S of [A, B]) {
+    assert.equal(S.get('weddingItems', 'w1').latest, 230000);
+    assert.equal(S.get('weddingItems', 'w1').vendor, 'フローラ花店');
+  }
+
+  // 新郎がオフラインで支払いを記録 → 復帰後に新婦へ届く
+  online = false; server.down = true;
+  A.put('payments', { id: 'p1', scope: 'wedding', itemId: 'w1', amount: 50000, cur: 'JPY', status: 'paid', paidOn: '2026-12-16', accountId: 'seed-a-groom' });
+  await settle();
+  assert.equal(B.get('payments', 'p1'), null);
+  assert.ok(A.takeDirty().includes('payments/p1'));
+  online = true; server.down = false;
+  await ea.flush();
+  await settle();
+  assert.equal(B.get('payments', 'p1').amount, 50000);
+  assert.equal(calc(B).cash, calc(A).cash);
+
+  // 新婦がご祝儀を追加して削除 → 新郎側でも消える
+  B.put('guests', { id: 'g1', name: '佐藤', side: 'bride', rsvp: 'yes', expected: 30000 });
+  await settle();
+  assert.equal(A.list('guests').length, 1);
+  B.remove('guests', 'g1');
+  await settle();
+  assert.equal(A.list('guests').length, 0);
+  assert.deepEqual(A.takeDirty(), []);
+  assert.deepEqual(B.takeDirty(), []);
+  const pick = (c) => [c.totalBudget, c.totalCost, c.totalPaid, c.totalUnpaid, c.cash, c.invest, c.finalBurden, c.needAdditional, c.gifts.forecast];
+  assert.deepEqual(pick(calc(A)), pick(calc(B)));
+  for (const col of ['weddingItems', 'payments', 'guests', 'accounts', 'incomes']) {
+    const norm = (S) => JSON.stringify(S.list(col).map((r) => Object.fromEntries(Object.entries(r).sort())).sort((x, y) => (x.id < y.id ? -1 : 1)));
+    assert.equal(norm(A), norm(B), col);
+  }
+  ea.stop(); eb.stop();
+});

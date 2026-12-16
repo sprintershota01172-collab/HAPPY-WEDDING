@@ -4,6 +4,11 @@
 
 挙式日は**初回セットアップで各カップルが登録**します。共通の固定日付はありません。登録後も設定から変更できます。
 
+## お金の管理アプリ（WEDDING & HONEYMOON MANAGER）
+
+結婚式と新婚旅行のお金を一元管理する別アプリを `manager/` に追加しました。データはこのアプリとは別に保存します。
+**https://sprintershota01172-collab.github.io/HAPPY-WEDDING/manager/** ／ 詳細は [manager/README.md](manager/README.md)
+
 ## アプリを開く
 
 GitHub Pages を有効化すると以下で開けます。

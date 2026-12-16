@@ -1,0 +1,15 @@
+{
+  "name": "WEDDING & HONEYMOON MANAGER",
+  "short_name": "W&H Money",
+  "description": "結婚式と新婚旅行のお金をふたりで一元管理",
+  "lang": "ja",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#1E4D3B",
+  "icons": [
+    { "src": "./icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "./icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

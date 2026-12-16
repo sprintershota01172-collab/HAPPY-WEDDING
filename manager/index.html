@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ja" class="k-lock">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1E4D3B">
+<meta name="description" content="結婚式と新婚旅行のお金を、ふたりで一元管理。予算・支払い・ご祝儀・貯蓄・入金予定。">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="W&amp;H Money">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" type="image/png" href="./icon-192.png">
+<link rel="apple-touch-icon" href="./icon-180.png">
+<link rel="stylesheet" href="./css/kit.css?v=1">
+<link rel="stylesheet" href="./css/app.css?v=1">
+<title>WEDDING &amp; HONEYMOON MANAGER</title>
+</head>
+<body class="k-lock">
+<div class="k-app app" id="app">
+  <header class="top">
+    <h1 class="top-title" id="top-title">ホーム</h1>
+    <div class="top-actions">
+      <button class="sync" id="sync-status" data-act="open-sync" aria-label="同期の状態"><span class="dot"></span><span class="sync-text">この端末</span></button>
+      <button class="icon-btn" data-act="open-schedule" aria-label="支払いスケジュール"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></button>
+      <button class="icon-btn" data-act="open-ai" aria-label="AIアシスタント"><svg viewBox="0 0 24 24"><path d="M12 3.5l1.9 4.6 4.6 1.9-4.6 1.9L12 16.5l-1.9-4.6L5.5 10l4.6-1.9z"/><path d="M18.5 15.5l.8 1.9 1.9.8-1.9.8-.8 1.9-.8-1.9-1.9-.8 1.9-.8z"/></svg></button>
+      <button class="icon-btn" data-act="open-settings" aria-label="設定"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 13.5a7.6 7.6 0 0 0 0-3l2-1.6-2-3.4-2.4 1a7.5 7.5 0 0 0-2.6-1.5L14 2.5h-4l-.4 2.5A7.5 7.5 0 0 0 7 6.5l-2.4-1-2 3.4 2 1.6a7.6 7.6 0 0 0 0 3l-2 1.6 2 3.4 2.4-1a7.5 7.5 0 0 0 2.6 1.5l.4 2.5h4l.4-2.5a7.5 7.5 0 0 0 2.6-1.5l2.4 1 2-3.4z"/></svg></button>
+    </div>
+  </header>
+  <main class="main k-scroll" id="main" tabindex="-1"></main>
+  <nav class="tabs k-bottom" aria-label="メインメニュー">
+    <button data-tab="home" aria-current="page"><svg viewBox="0 0 24 24"><path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z"/></svg><span>ホーム</span></button>
+    <button data-tab="wedding"><svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg><span>結婚式</span></button>
+    <button data-tab="guests"><svg viewBox="0 0 24 24"><rect x="3.5" y="6.5" width="17" height="12" rx="2"/><path d="M3.5 9.5 12 14l8.5-4.5"/></svg><span>ご祝儀</span></button>
+    <button data-tab="trip"><svg viewBox="0 0 24 24"><path d="M10.5 13.5 4 11l1.2-1.6 7.3 1.3 3.6-4.6a1.8 1.8 0 0 1 2.8 2.2l-3.6 4.7 2.2 7.1-1.6 1.2-3.8-5.7-2.7 3.4.3 2.2-1.2.9-1.4-3.2-3.2-1.4.9-1.2 2.2.3z"/></svg><span>旅行</span></button>
+    <button data-tab="funds"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3 10h18M15.5 14.5h2.5"/></svg><span>資金</span></button>
+  </nav>
+  <button class="fab" id="fab" data-act="fab" aria-label="追加"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span id="fab-label">記録</span></button>
+</div>
+<div class="k-scrim scrim" id="scrim"></div>
+<section class="k-sheet sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+  <div class="k-grab grab" data-k-drag><span></span></div>
+  <div class="sheet-head">
+    <button class="sheet-btn" data-k-close id="sheet-cancel">閉じる</button>
+    <h2 id="sheet-title"></h2>
+    <button class="sheet-btn primary" id="sheet-save" hidden>保存</button>
+  </div>
+  <div class="k-sheet-body sheet-body" id="sheet-body"></div>
+</section>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div id="print-root" class="print-root"></div>
+<script src="./js/kit.js?v=1"></script>
+<script type="module" src="./js/app.js?v=1"></script>
+</body>
+</html>

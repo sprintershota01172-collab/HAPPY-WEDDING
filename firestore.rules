@@ -28,6 +28,27 @@ service cloud.firestore {
       allow create, update: if signedIn() && validRoom(roomId) && recordValid(recordId);
       allow delete: if false;
     }
+    // WEDDING & HONEYMOON MANAGER（/manager/）。1レコード1ドキュメント。共有コードが招待キー
+    function hwmRecordValid() {
+      return request.resource.data.keys().hasOnly(['c', 'i', 'd', 'u'])
+        && request.resource.data.c in ['settings','trip','rates','weddingItems','tripItems','payments','accounts','incomes','transfers','guests','days','files']
+        && request.resource.data.i is string
+        && request.resource.data.d is string && request.resource.data.d.size() < 200000
+        && request.resource.data.u is int;
+    }
+    match /hwm/{roomId}/r/{recordId} {
+      allow get, list: if signedIn() && validRoom(roomId);
+      allow create, update: if signedIn() && validRoom(roomId) && hwmRecordValid()
+        && recordId == request.resource.data.c + '__' + request.resource.data.i;
+      allow delete: if false;
+    }
+    match /hwm/{roomId}/f/{fileId} {
+      allow get: if signedIn() && validRoom(roomId);
+      allow create, update: if signedIn() && validRoom(roomId)
+        && request.resource.data.keys().hasOnly(['n', 't', 'd', 'u'])
+        && request.resource.data.d is string && request.resource.data.d.size() < 1000000;
+      allow delete: if false;
+    }
     match /{document=**} {
       allow read, write: if false;
     }

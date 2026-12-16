@@ -1,7 +1,7 @@
 const CACHE = 'happwed-v33-20261108r29';
 const SHELL = ['./','./index.html','./styles.css?v=20261108r29','./app.js?v=20261108r29','./sync.js','./notifications.js','./manifest.webmanifest','./icon.svg?v=20261108r29','./happwed-icon-v2.png?v=20261108r29'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting())); });
-self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())); });
+self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k!==CACHE&&!k.startsWith('hwm-')).map(k=>caches.delete(k)))).then(()=>self.clients.claim())); });
 self.addEventListener('fetch',event=>{
  if(event.request.method!=='GET')return;
  const url=new URL(event.request.url);

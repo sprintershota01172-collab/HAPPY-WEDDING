@@ -1,5 +1,6 @@
 // 端末内のデータ置き場。フィールド単位の時刻を持ち、2台の変更を後勝ちで統合する。
 import { COLLECTIONS, seedData, SEED_CLOCK } from './model.js';
+import { autoAmounts } from './lines.js';
 
 export function makeClock(deviceId, now = () => Date.now()) {
   let last = 0;
@@ -210,6 +211,15 @@ export function newId() {
   return Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
 }
 
+// 自動計算の項目（サービス料・消費税）に、同じ見積書の明細から計算した額を付ける（保存はしない）
+export function withAuto(items) {
+  const groups = new Map();
+  for (const it of items) if (it.est) { if (!groups.has(it.est)) groups.set(it.est, []); groups.get(it.est).push(it); }
+  const amt = {};
+  for (const g of groups.values()) if (g.some((x) => x.auto)) Object.assign(amt, autoAmounts(g).out);
+  return items.map((it) => (it.auto && amt[it.id] !== undefined ? { ...it, _auto: amt[it.id] } : it));
+}
+
 // 画面と計算に渡す形（配列＋設定オブジェクト）
 export function snapshot(store) {
   const rates = {};
@@ -219,7 +229,7 @@ export function snapshot(store) {
     trip: store.get('trip', 'main') || {},
     rates,
     rateRecords: store.list('rates'),
-    weddingItems: store.list('weddingItems'),
+    weddingItems: withAuto(store.list('weddingItems')),
     tripItems: store.list('tripItems'),
     payments: store.list('payments'),
     accounts: store.list('accounts'),

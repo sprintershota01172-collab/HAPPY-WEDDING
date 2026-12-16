@@ -2,6 +2,7 @@
 // 今のデータを置き換えず、結婚式の費用項目だけを追加・更新する。
 // 形式: { app, kind:'estimate', estimateId, issued, vendor, total, settings?, items:[{key,cat,name,amount,memo}], deposits:[{date,amount,method,title,itemKey}] }
 import { WEDDING_CATS } from './model.js';
+import { linesSum, checkLines, autoAmounts } from './lines.js';
 
 const PLACEHOLDER = 'seed-w-total';
 const isInt = (n) => Number.isInteger(n) && n >= 0 && n < 1e11;
@@ -18,6 +19,18 @@ export function checkEstimate(obj) {
     keys.add(it.key);
     if (!WEDDING_CATS.includes(it.cat)) throw new Error(`カテゴリー「${it.cat}」はありません`);
     if (!it.name || !isInt(it.amount)) throw new Error(`「${it.name || '?'}」の金額が正しくありません`);
+    if (it.lines !== undefined) {
+      const e = checkLines(it.lines); if (e) throw new Error(e);
+      if (linesSum(it.lines) !== it.amount) throw new Error(`「${it.name}」の明細の合計が金額と一致しません`);
+    }
+    if (it.auto !== undefined && !(['service', 'tax'].includes(it.auto?.type) && Number(it.auto.rate) >= 0 && Number(it.auto.rate) <= 100)) throw new Error(`「${it.name}」の自動計算の設定が正しくありません`);
+  }
+  // 自動計算の項目は、明細から計算した額と一致すること
+  const autos = obj.items.filter((x) => x.auto);
+  if (autos.length) {
+    const asItems = obj.items.map((x) => ({ id: x.key, lines: x.lines, initial: x.amount, auto: x.auto }));
+    const { out } = autoAmounts(asItems);
+    for (const a of autos) if (out[a.key] !== a.amount) throw new Error(`「${a.name}」の計算額 ${out[a.key]} 円が見積書の金額と一致しません`);
   }
   const sum = obj.items.reduce((s, it) => s + it.amount, 0);
   if (!isInt(obj.total) || sum !== obj.total) throw new Error(`項目の合計 ${sum.toLocaleString('ja-JP')} 円が総額と一致しません`);
@@ -57,9 +70,9 @@ export function applyEstimate(store, obj, newPaymentId) {
         const base = cur.final ?? cur.latest ?? cur.initial;
         const hist = (cur.hist || []).slice();
         if (base !== it.amount) hist.push({ d, v: it.amount });
-        t.patch('weddingItems', id, { cat: it.cat, name: it.name, latest: it.amount === cur.initial ? null : it.amount, memo, hist });
+        t.patch('weddingItems', id, { cat: it.cat, name: it.name, latest: it.amount === cur.initial ? null : it.amount, memo, hist, est: String(obj.estimateId), lines: it.lines || cur.lines || [], ...(it.auto ? { auto: { type: it.auto.type, rate: Number(it.auto.rate) } } : {}) });
       } else {
-        t.put('weddingItems', { id, cat: it.cat, name: it.name, vendor: obj.vendor || '', method: '', due: '', initial: it.amount, latest: null, final: null, reason: '', unplanned: false, memo, files: [], hist: [{ d, v: it.amount }] });
+        t.put('weddingItems', { id, cat: it.cat, name: it.name, vendor: obj.vendor || '', method: '', due: '', initial: it.amount, latest: null, final: null, reason: '', unplanned: false, memo, files: [], hist: [{ d, v: it.amount }], est: String(obj.estimateId), lines: it.lines || [], ...(it.auto ? { auto: { type: it.auto.type, rate: Number(it.auto.rate) } } : {}) });
       }
     }
     for (const x of plan.deposits) {

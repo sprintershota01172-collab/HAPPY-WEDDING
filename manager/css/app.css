@@ -349,3 +349,25 @@ details.more[open] > summary { margin-bottom: var(--s2); }
   .stat dd, .stat .v { display: block; font-size: var(--fs-sub); }
 }
 @media (prefers-reduced-motion: reduce) { * { transition-duration: 1ms !important; } }
+
+/* 見積もりの明細 */
+.lines { display: flex; flex-direction: column; gap: 8px; }
+.line { border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; background: var(--card); display: flex; flex-direction: column; gap: 6px; }
+.line input { border: 1px solid var(--border); border-radius: 8px; height: 40px; padding: 0 10px; font-size: 16px; background: var(--card); color: var(--text); min-width: 0; width: 100%; -webkit-appearance: none; appearance: none; }
+.line-top { display: flex; gap: 6px; align-items: center; }
+.line-top .ln-n { font-weight: 600; }
+.line-del { width: 36px; height: 40px; flex: none; display: grid; place-items: center; color: var(--text-3); border-radius: 8px; }
+.line-del svg { width: 18px; height: 18px; }
+.line-calc { display: grid; grid-template-columns: minmax(0, 1.5fr) auto minmax(0, .8fr) auto minmax(0, 1.4fr) auto; gap: 4px; align-items: end; }
+.line-calc label { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.line-calc label > span { font-size: var(--fs-min); color: var(--text-2); font-weight: 600; }
+.line-calc .ln-u, .line-calc .ln-q { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; padding: 0 8px; }
+.line-calc .x { color: var(--text-3); font-size: var(--fs-sub); height: 40px; display: flex; align-items: center; }
+.line-calc .ln-a { height: 40px; display: flex; align-items: center; justify-content: flex-end; font-variant-numeric: tabular-nums; font-weight: 700; white-space: nowrap; font-size: var(--fs-sub); overflow: hidden; }
+.line-calc .ln-s { flex-direction: row; align-items: center; justify-content: center; height: 40px; gap: 2px; padding-left: 2px; }
+.line-calc .ln-s input { width: 18px; height: 18px; padding: 0; border-radius: 4px; -webkit-appearance: auto; appearance: auto; accent-color: var(--accent); }
+.line-calc .ln-s span { font-size: var(--fs-sub); color: var(--text-2); font-weight: 600; }
+.line .ln-note { height: 36px; font-size: 14px; color: var(--text-2); }
+.lines-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); margin-top: var(--s2); font-size: var(--fs-sub); color: var(--text-2); }
+.lines-foot .btn { height: 40px; font-size: var(--fs-sub); }
+.lines-foot b { color: var(--text); font-size: var(--fs-body); font-variant-numeric: tabular-nums; }

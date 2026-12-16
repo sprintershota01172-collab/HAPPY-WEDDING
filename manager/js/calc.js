@@ -2,6 +2,7 @@
 // 入力 db: { settings:{...}, trip:{...}, rates:{USD:150}, weddingItems:[], tripItems:[], payments:[], accounts:[], incomes:[], transfers:[], guests:[], days:[] }
 import { toJPY, int } from './money.js';
 import { SUPPORT_TYPES, todayISO, daysBetween, addDays } from './model.js';
+import { hasLines, linesSum } from './lines.js';
 
 const has = (v) => v !== null && v !== undefined && v !== '';
 const sum = (arr, f) => arr.reduce((a, x) => a + (f ? f(x) : x), 0);
@@ -25,10 +26,16 @@ function paymentsByItem(db) {
 }
 
 // ---- 結婚式の項目 ----
-export function weddingBase(it) {
-  if (has(it.final)) return int(it.final);
+// 見積もり額: 確定 → 自動計算（サービス料・消費税） → 明細の合計 → 最新 → 当初
+export function estimateOf(it) {
+  if (it.auto && has(it._auto)) return int(it._auto);
+  if (hasLines(it)) return linesSum(it.lines);
   if (has(it.latest)) return int(it.latest);
   return int(it.initial);
+}
+export function weddingBase(it) {
+  if (has(it.final)) return int(it.final);
+  return estimateOf(it);
 }
 export function weddingItemCalc(it, pays, rates) {
   const paid = sum(pays.filter((p) => p.status === 'paid'), (p) => paymentJPY(p, rates).jpy);
@@ -36,7 +43,7 @@ export function weddingItemCalc(it, pays, rates) {
   const base = weddingBase(it);
   const cost = Math.max(base, paid);
   const initial = int(it.initial);
-  const latest = has(it.final) ? int(it.final) : has(it.latest) ? int(it.latest) : initial;
+  const latest = has(it.final) ? int(it.final) : estimateOf(it);
   return {
     id: it.id, base, cost, paid, unpaid: cost - paid, planned,
     unscheduled: Math.max(0, cost - paid - planned),

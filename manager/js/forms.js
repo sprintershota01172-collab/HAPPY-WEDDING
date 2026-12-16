@@ -4,6 +4,7 @@ import { yen, fmtCur, toJPY, CURRENCIES, parseAmount } from './money.js';
 import { WEDDING_CATS, TRIP_CATS, TRIP_BOOKING_CATS, OWNERS, SIDES, RELS, RSVP, INVITE, INCOME_TYPES, METHODS, TRIP_STATUS, todayISO, fmtDate, tripDaysSeed, isISODate } from './model.js';
 import { weddingItemCalc, tripItemCalc, paymentJPY } from './calc.js';
 import { newId } from './store.js';
+import { lineAmount, linesSum, hasLines, parseSigned, parseQty, autoAmounts } from './lines.js';
 import { prepareFile, putBlob, getBlob, delBlob, blobToDataURL, dataURLToBlob } from './files.js';
 
 let A = null;
@@ -12,6 +13,8 @@ const S = () => A.store;
 const opts = (o) => Object.entries(o);
 const list = (arr) => arr.map((x) => [x, x]);
 const has = (v) => v !== null && v !== undefined && v !== '';
+// 計算用の項目（自動計算の額を含む画面用の版）
+const dbItem = (it) => (it && A.ctx().db.weddingItems.find((x) => x.id === it.id)) || it;
 const ownerOpts = opts(OWNERS);
 
 function accountOpts({ withNone = true, kind } = {}) {
@@ -176,32 +179,147 @@ function bindLiveCalc(root, costOf) {
 }
 const fs = (title, html, extra = '') => `<section class="fs"><h3 class="fs-h"><span>${title}</span>${extra}</h3>${html}</section>`;
 
+// ---------- 見積もりの明細（品名・単価・数量） ----------
+function lineHTML(l = {}) {
+  const u = has(l.u) && l.u !== 0 ? (l.u < 0 ? '-' : '') + Math.abs(l.u).toLocaleString('ja-JP') : (l.u === 0 && l.n ? '0' : '');
+  const q = has(l.q) ? String(l.q) : '1';
+  return `<div class="line" data-line>
+    <div class="line-top"><input class="ln-n" value="${esc(l.n || '')}" placeholder="品名" maxlength="80" aria-label="品名" enterkeyhint="next" autocomplete="off"><button type="button" class="line-del" data-line-del aria-label="この明細を削除"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="line-calc">
+      <label><span>単価</span><input class="ln-u" inputmode="decimal" value="${esc(u)}" placeholder="0" aria-label="単価（値引きは -）" autocomplete="off"></label>
+      <span class="x">×</span>
+      <label class="q"><span>数量</span><input class="ln-q" inputmode="numeric" value="${esc(q)}" aria-label="数量" autocomplete="off"></label>
+      <span class="x">=</span>
+      <b class="ln-a">¥0</b>
+      <label class="ln-s" title="サービス料の対象"><input type="checkbox" class="ln-svc"${l.svc === false ? '' : ' checked'}><span>サ</span></label>
+    </div>
+    <input class="ln-note" value="${esc(l.note || '')}" placeholder="摘要（任意）" maxlength="120" aria-label="摘要" autocomplete="off">
+  </div>`;
+}
+function linesBlock(lines) {
+  return `<p class="hint muted tiny" style="margin:0 0 8px">見積書の行をそのまま入力できます。値引きは単価を「-110000」のようにマイナスで。「サ」はサービス料の対象です。</p>
+    <div class="lines" data-lines>${(lines || []).map(lineHTML).join('')}</div>
+    <div class="lines-foot"><button type="button" class="btn ghost" data-line-add>＋ 明細を追加</button><span>明細の合計 <b class="lines-sum">¥0</b></span></div>`;
+}
+// 画面の明細を読む。エラーがあれば { error }
+function readLines(root) {
+  const out = [];
+  for (const el of root.querySelectorAll('[data-line]')) {
+    const n = el.querySelector('.ln-n').value.trim();
+    const u = parseSigned(el.querySelector('.ln-u').value);
+    const q = parseQty(el.querySelector('.ln-q').value);
+    const note = el.querySelector('.ln-note').value.trim();
+    if (u === null || q === null) return { error: `明細「${n || '名前なし'}」の${u === null ? '単価' : '数量'}を数字で入力してください`, el };
+    if (!n && !u && !note) continue;
+    if (!n) return { error: '明細の品名を入力してください', el };
+    out.push({ n, u, q, note, svc: el.querySelector('.ln-svc').checked });
+  }
+  return { lines: out };
+}
+function bindLines(root, onChange) {
+  const box = root.querySelector('[data-lines]');
+  if (!box) return;
+  const upd = () => {
+    let total = 0;
+    for (const el of box.querySelectorAll('[data-line]')) {
+      const u = parseSigned(el.querySelector('.ln-u').value); const q = parseQty(el.querySelector('.ln-q').value);
+      const a = u === null || q === null ? null : lineAmount({ u, q });
+      el.querySelector('.ln-a').textContent = a === null ? '—' : yen(a);
+      el.querySelector('.ln-a').classList.toggle('neg', a < 0);
+      total += a || 0;
+    }
+    root.querySelector('.lines-sum').textContent = yen(total);
+    const latest = root.querySelector('[data-k="latest"]')?.closest('.field');
+    if (latest) latest.hidden = box.children.length > 0;
+    onChange();
+  };
+  root.addEventListener('click', (e) => {
+    if (e.target.closest('[data-line-add]')) {
+      box.insertAdjacentHTML('beforeend', lineHTML({ q: 1 }));
+      box.lastElementChild.querySelector('.ln-n').focus(); upd();
+    } else if (e.target.closest('[data-line-del]')) {
+      e.target.closest('[data-line]').remove(); upd();
+    }
+  });
+  box.addEventListener('input', upd); box.addEventListener('change', upd);
+  upd();
+}
+function linesTotalOnScreen(root) {
+  const box = root.querySelector('[data-lines]');
+  if (!box || !box.children.length) return null;
+  const r = readLines(root);
+  return r.error ? null : linesSum(r.lines);
+}
+
 export function editWeddingItem(id, preset = {}) {
   const rec = id ? S().get('weddingItems', id) : { cat: preset.cat || WEDDING_CATS[0], method: '', unplanned: false, ...preset };
   const db = A.ctx().db;
-  const c = id ? weddingItemCalc(rec, db.payments.filter((p) => p.itemId === id), db.rates) : null;
+  const it = id ? dbItem(rec) : rec;
+  const c = id ? weddingItemCalc(it, db.payments.filter((p) => p.itemId === id), db.rates) : null;
   const v = { ...rec, paidTotal: id ? (c.paid || null) : null };
-  const money = fs('金額', liveCalcHTML() + fieldsHTML(W_MONEY, v), c && c.planned ? `<span class="tiny muted">支払い予定 ${yen(c.planned)}</span>` : '');
+  const auto = rec.auto;
+  let moneyFields = W_MONEY;
+  let top = liveCalcHTML();
+  if (auto) {
+    // サービス料・消費税: 金額は明細から自動。率だけ変えられる
+    const g = db.weddingItems.filter((x) => x.est === rec.est);
+    const { svcBase, taxBase } = autoAmounts(g);
+    moneyFields = [{ k: 'autoRate', t: 'number', label: `${auto.type === 'service' ? 'サービス料' : '消費税'}の率（%）`, req: true }, ...W_MONEY.filter((f) => ['final', 'paidTotal', 'reason'].includes(f.k))];
+    v.autoRate = auto.rate;
+    top = `<div class="calc-line" style="margin-bottom:12px"><span>${auto.type === 'service' ? '（サ）の明細の合計' : '項目の合計＋サービス料'}</span><span>${yen(auto.type === 'service' ? svcBase : taxBase)}</span><span>× ${esc(auto.rate)}%（1円未満切り捨て）</span><span>${yen(it._auto ?? 0)}</span></div>` + top;
+  }
+  const money = fs('金額', top + fieldsHTML(moneyFields, v), c && c.planned ? `<span class="tiny muted">支払い予定 ${yen(c.planned)}</span>` : '');
+  const detail = auto ? '' : fs('見積もりの明細', linesBlock(rec.lines), hasLines(rec) ? `<span class="tiny muted">${rec.lines.length}行</span>` : '');
   const info = fs('内容', fieldsHTML(W_INFO, v));
   openSheet({
     title: id ? '費用項目' : '費用項目を追加',
-    html: `${id ? money + info : info + money}
+    tall: true,
+    html: `${id ? money + detail + info : info + money + detail}
       ${id ? fs('支払い', `${itemPayments(id)}<div class="btn-row"><button type="button" class="btn" data-act="item-pay" data-id="${id}" data-mode="paid">支払いを記録</button><button type="button" class="btn ghost" data-act="item-pay" data-id="${id}" data-mode="planned">支払い予定を追加</button></div>`) : ''}
       ${fs('添付', filesBlock('weddingItems', id))}
       ${id ? `<div class="danger-zone"><button type="button" class="btn ghost" data-act="split-item" data-col="weddingItems" data-id="${id}">内訳に分ける</button><button type="button" class="btn danger" data-act="delete-witem" data-id="${id}">削除</button></div>` : ''}`,
     focus: id ? null : '[data-k="name"]',
-    onMount: (root) => { hydrateFiles(root); bindLiveCalc(root, (n) => n('final') ?? n('latest') ?? n('initial')); },
+    noEnter: true,
+    onMount: (root) => {
+      hydrateFiles(root);
+      const costOf = (n) => n('final') ?? (auto ? (it._auto ?? null) : linesTotalOnScreen(root) ?? n('latest') ?? n('initial'));
+      bindLiveCalc(root, costOf);
+      bindLines(root, () => root.dispatchEvent(new Event('change')));
+    },
     onSave: (root) => saveWeddingItem(root, id),
   });
 }
 function saveWeddingItem(root, id) {
-  const r = validate(root, W_FIELDS, (x) => { const e = paidAdjustError(id, x.paidTotal); return e ? { paidTotal: e } : null; });
-  if (!r.ok) return false;
-  const { paidTotal, ...v } = r.v;
-  const base = has(v.final) ? v.final : has(v.latest) ? v.latest : v.initial;
   const cur = id ? S().get('weddingItems', id) : null;
-  if (id) S().patch('weddingItems', id, { ...v, hist: histPush(cur, base) }, { label: '費用項目' });
-  else { id = newId(); S().put('weddingItems', { id, ...v, files: [], hist: histPush(null, base) }, { label: '費用項目' }); }
+  const auto = cur?.auto;
+  const fields = auto ? [...W_INFO, { k: 'autoRate', t: 'number', label: '率', req: true }, ...W_MONEY.filter((f) => ['final', 'paidTotal', 'reason'].includes(f.k))] : W_FIELDS.map((f) => (f.k === 'initial' ? { ...f, req: false } : f));
+  const lr = auto ? { lines: null } : readLines(root);
+  if (lr.error) { toast(lr.error); lr.el?.querySelector('input')?.focus(); return false; }
+  const lines = lr.lines;
+  const r = validate(root, fields, (x) => {
+    const e = {};
+    const pe = paidAdjustError(id, x.paidTotal); if (pe) e.paidTotal = pe;
+    if (!auto && !(lines && lines.length) && x.initial == null) e.initial = '当初見積もりか明細を入力してください';
+    if (auto && !(Number(x.autoRate) >= 0 && Number(x.autoRate) <= 100)) e.autoRate = '0〜100の数字で入力してください';
+    return e;
+  });
+  if (!r.ok) return false;
+  const { paidTotal, autoRate, ...v } = r.v;
+  if (auto) {
+    v.auto = { ...auto, rate: Number(autoRate) };
+    delete v.initial; delete v.latest;
+  } else if (lines && lines.length) {
+    // 明細があるときは、明細の合計が見積もり額（初めてなら当初見積もりにも入れる）
+    const sumL = linesSum(lines);
+    v.lines = lines;
+    if (v.initial == null) v.initial = cur && has(cur.initial) ? cur.initial : sumL;
+    v.latest = sumL === v.initial ? null : sumL;
+  } else {
+    v.lines = [];
+  }
+  const est = auto ? null : (has(v.final) ? v.final : has(v.latest) ? v.latest : v.initial);
+  if (id) S().patch('weddingItems', id, { ...v, hist: est === null ? (cur.hist || []) : histPush(cur, est) }, { label: '費用項目' });
+  else { id = newId(); S().put('weddingItems', { id, ...v, files: [], hist: histPush(null, est) }, { label: '費用項目' }); }
   const before = paidOf(id).total;
   const target = paidTotal === undefined ? null : (paidTotal ?? (cur ? 0 : null));
   const diff = adjustPaid(id, 'wedding', target);
@@ -298,7 +416,7 @@ export function splitItem(col, id) {
   const it = S().get(col, id);
   const isW = col === 'weddingItems';
   const db = A.ctx().db;
-  const base = isW ? weddingItemCalc(it, db.payments.filter((p) => p.itemId === id), db.rates).base : (has(it.booked) && it.cur === 'JPY' ? Number(it.booked) : Number(it.budget) || 0);
+  const base = isW ? weddingItemCalc(dbItem(it), db.payments.filter((p) => p.itemId === id), db.rates).base : (has(it.booked) && it.cur === 'JPY' ? Number(it.booked) : Number(it.budget) || 0);
   const fields = [
     { k: 'name', t: 'text', label: '新しい項目名', req: true, full: true, ph: isW ? '例 料理・飲み物（52名）' : '例 往復航空券' },
     { k: 'cat', t: 'select', label: 'カテゴリー', opts: list(isW ? WEDDING_CATS : TRIP_CATS) },
@@ -369,7 +487,7 @@ export function editPayment(id, preset = {}) {
       if (rec.status === 'planned' && !rec.due && it.due) rec.due = it.due;
       if (preset.amount == null) {
         const db = A.ctx().db; const isW = !!S().get('weddingItems', it.id);
-        const c = isW ? weddingItemCalc(it, db.payments.filter((p) => p.itemId === it.id), db.rates) : tripItemCalc(it, db.payments.filter((p) => p.itemId === it.id), db.rates);
+        const c = isW ? weddingItemCalc(dbItem(it), db.payments.filter((p) => p.itemId === it.id), db.rates) : tripItemCalc(it, db.payments.filter((p) => p.itemId === it.id), db.rates);
         const remain = c.unscheduled || (rec.status === 'paid' ? c.unpaid : 0);
         if (remain > 0 && (!it.cur || it.cur === 'JPY')) rec.amount = remain;
         else if (!isW && it.cur && it.cur !== 'JPY' && c.remainingCur > 0) rec.amount = c.remainingCur;
@@ -435,7 +553,7 @@ function savePayment(root, id, rec) {
   // 支払いが見込み額を超える場合は確認
   if (isW && out.status === 'paid') {
     const others = db.payments.filter((p) => p.itemId === it.id && p.id !== id);
-    const c = weddingItemCalc(it, others, db.rates);
+    const c = weddingItemCalc(dbItem(it), others, db.rates);
     const jpy = paymentJPY({ ...out }, db.rates).jpy;
     if (c.paid + jpy > c.base && !root.dataset.overOk) {
       root.dataset.overOk = '1';

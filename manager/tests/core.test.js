@@ -252,3 +252,35 @@ test('見積書の取り込み: 仮の総額を置き換え、申込金を移し
   // 合計が合わないファイルは拒否
   assert.throws(() => checkEstimate({ ...est, total: 1 }));
 });
+
+// 明細（単価×数量）とサービス料・消費税の自動計算（架空のデータ）
+import { parseSigned, parseQty } from '../js/lines.js';
+test('見積もりの明細: 単価×数量の合計、値引き、サービス料と消費税の自動計算', () => {
+  assert.equal(parseSigned('▲5,000'), -5000);
+  assert.equal(parseSigned('-1万'), -10000);
+  assert.equal(parseQty('５０'), 50);
+  assert.equal(parseQty('1.5'), null);
+  const s = newStore(memStorage(), 'dev-lines');
+  const est = { app: 'wedding-honeymoon-manager', kind: 'estimate', estimateId: 'T2', issued: '2026-10-01', vendor: '式場', total: 145000 + 10000 + 15500,
+    items: [
+      { key: '01', cat: '料理・飲み物', name: '料理', amount: 130000, lines: [{ n: 'コース', u: 2500, q: 50, svc: true }, { n: '乾杯酒', u: 500, q: 50, svc: true }, { n: '値引き', u: -20000, q: 1 }] },
+      { key: '02', cat: '挙式費用', name: '挙式', amount: 15000, lines: [{ n: '挙式料', u: 15000, q: 1 }] },
+      { key: '03', cat: 'その他', name: 'サービス料', amount: 15000, auto: { type: 'service', rate: 10 } },
+      { key: '04', cat: 'その他', name: '消費税', amount: 16000, auto: { type: 'tax', rate: 10 } },
+    ], deposits: [{ date: '2026-01-10', amount: 100000, title: '申込金', itemKey: '01' }] };
+  // サービス料 = (125,000+25,000)×10% = 15,000、消費税 = (130,000+15,000+15,000)×10% = 16,000
+  est.total = 130000 + 15000 + 15000 + 16000;
+  assert.deepEqual(checkEstimate(est), { sum: 176000, count: 4 });
+  applyEstimate(s, est, () => 'nl1');
+  assert.equal(s.get('weddingItems', 'seed-w-total'), null);
+  assert.equal(calc(s).wedding.cost, 176000);
+  // 人数を50→52に変更すると、サービス料と消費税も追従する（1円未満切り捨て）
+  const it = s.get('weddingItems', 'est-T2-01');
+  s.transact((t) => t.patch('weddingItems', it.id, { lines: it.lines.map((l) => (l.n === 'コース' ? { ...l, q: 52 } : l)) }));
+  // 料理 135,000、サービス料 15,500、消費税 (135,000+15,000+15,500)×10% = 16,550
+  assert.equal(calc(s).wedding.cost, 135000 + 15000 + 15500 + 16550);
+  // 自動計算の金額は保存されない（いつも明細から計算し直す）
+  assert.equal(s.get('weddingItems', 'est-T2-03')._auto, undefined);
+  // 明細とファイルの金額が合わない見積書は拒否
+  assert.throws(() => checkEstimate({ ...est, items: est.items.map((x) => (x.key === '01' ? { ...x, amount: 1 } : x)) }));
+});

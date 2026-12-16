@@ -24,7 +24,7 @@ function itemRow(x, today) {
   const due = it.due && c.unpaid > 0 ? (() => { const d = daysBetween(today, it.due); return d < 0 ? '<span class="chip overdue">期限切れ</span>' : d <= 14 ? `<span class="chip soon">${fmtDate(it.due)}期限</span>` : `<span class="chip">${fmtDate(it.due)}期限</span>`; })() : '';
   const status = c.unpaid <= 0 && c.cost > 0 ? '<span class="chip paid">支払い完了</span>' : due || (c.paid > 0 ? '<span class="chip unpaid">一部支払い</span>' : '<span class="chip unpaid">未払い</span>');
   const diff = c.diff ? ` <span class="${c.diff > 0 ? 'neg' : 'pos'}">${c.diff > 0 ? '▲' : '▼'}${yen(Math.abs(c.diff))}</span>` : '';
-  const kind = c.confirmed ? '確定' : it.latest != null && it.latest !== '' ? '最新見積もり' : '当初見積もり';
+  const kind = c.confirmed ? '確定' : it.auto ? `自動計算 ${it.auto.rate}%` : (it.lines && it.lines.length) ? `明細 ${it.lines.length}行${c.diff ? '' : ''}` : it.latest != null && it.latest !== '' ? '最新見積もり' : '当初見積もり';
   return itemCard({
     act: 'edit-witem', id: it.id,
     title: esc(it.name) + (it.unplanned ? ' <span class="chip over">予定外</span>' : ''),

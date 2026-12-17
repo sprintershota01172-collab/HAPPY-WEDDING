@@ -117,7 +117,7 @@ function renderMsg(m) {
 }
 function aiHTML() {
   const key = A.prefs.aiKey;
-  return `<div class="note" style="margin-bottom:12px">登録データから計算して答えます。<span class="tag fix" style="font-size:11px;padding:0 6px;border-radius:6px">確定</span>は支払い済み・入金済みなどの事実、<span class="tag est" style="font-size:11px;padding:0 6px;border-radius:6px">見込み</span>は見積もり・予定・予想を含む値です。${key ? '' : '<br>Claude に詳しく相談するには、設定でAPIキーを登録してください。'}</div>
+  return `<div class="note" style="margin-bottom:12px">登録データから計算して答えます。<span class="tag fix" style="font-size:var(--fs-min);padding:0 6px;border-radius:6px">確定</span>は支払い済み・入金済みなどの事実、<span class="tag est" style="font-size:var(--fs-min);padding:0 6px;border-radius:6px">見込み</span>は見積もり・予定・予想を含む値です。${key ? '' : '<br>Claude に詳しく相談するには、設定でAPIキーを登録してください。'}</div>
   <div class="chips" style="margin-bottom:12px">${QUESTIONS.map(([k, q]) => `<button type="button" data-ask="${k}">${q}</button>`).join('')}</div>
   <div class="chat" id="chat">${chat.map(renderMsg).join('')}</div>
   <form class="ask" id="ask-form"><input id="ask-input" placeholder="質問を入力（例 来月までに必要な額は？）" enterkeyhint="send" autocomplete="off" aria-label="質問"><button type="submit" aria-label="送信"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></form>

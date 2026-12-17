@@ -3,7 +3,7 @@
 body.k-lock { position: fixed; inset: 0; -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
 .k-lock *, .k-lock *::before, .k-lock *::after { box-sizing: border-box; }
 .k-lock :where(button) { font: inherit; color: inherit; background: none; border: 0; padding: 0; touch-action: manipulation; }
-.k-lock :where(input, select, textarea) { font: inherit; font-size: max(16px, 1em); }
+.k-lock :where(input, select, textarea) { font: inherit; }
 
 /* 画面全体。grid-template-rows をアプリ側で決め、主役の行は minmax(0, 1fr) にする */
 .k-app {

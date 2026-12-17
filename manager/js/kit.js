@@ -50,22 +50,29 @@
   function viewport() {
     const vv = window.visualViewport, root = document.documentElement;
     if (!vv) return;
-    let wasOpen = false;
-    const update = () => {
+    // キーボードが動いている間に何度も画面の高さを変えるとチラつくので、落ち着いてから1回だけ反映する
+    let applied = 0, timer = 0;
+    const apply = () => {
       const zoomed = vv.scale > 1.01;              // 拡大中は利用者の操作を邪魔しない
-      const kb = zoomed ? 0 : Math.max(0, window.innerHeight - vv.height);
-      const open = kb > 80;
-      root.style.setProperty('--kb', (open ? kb : 0) + 'px');
-      root.classList.toggle('k-kb', open);         // キーボード表示中（画面をその分縮める）
+      let kb = zoomed ? 0 : Math.round(Math.max(0, window.innerHeight - vv.height));
+      if (kb <= 80) kb = 0;
+      // 予測変換バーの出入り程度（60px未満）の変化では高さを変えない
+      if (kb && applied && Math.abs(kb - applied) < 60) kb = applied;
+      if (kb !== applied) {
+        root.style.setProperty('--kb', kb + 'px');
+        root.classList.toggle('k-kb', kb > 0);     // キーボード表示中（画面をその分縮める）
+        if (kb && !applied) setTimeout(reveal, 30);
+        applied = kb;
+      }
+      // Safariが画面をずらしていたら、落ち着いたあとで1回だけ戻す（動くたびに戻すと上下に揺れる）
       if (!zoomed && (window.scrollY || vv.offsetTop > 0)) window.scrollTo(0, 0);
-      if (open && !wasOpen) setTimeout(reveal, 60);
-      wasOpen = open;
     };
+    const update = () => { clearTimeout(timer); timer = setTimeout(apply, 120); };
     vv.addEventListener('resize', update);
     vv.addEventListener('scroll', update);
     // 入力欄を押したら、キーボードが出たあとで見える位置までスクロールする
     document.addEventListener('focusin', (e) => { if (e.target.matches('input, textarea, select')) setTimeout(reveal, 320); });
-    update();
+    apply();
   }
 
   // 入力中の欄がキーボードや上の見出しに隠れていたら、スクロールして見える範囲の中ほどに出す

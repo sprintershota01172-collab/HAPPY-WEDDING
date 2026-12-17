@@ -385,3 +385,7 @@ details.more[open] > summary { margin-bottom: var(--s2); }
 .wt-row input.bad { color: var(--danger); border-color: var(--danger); }
 .wt-a { text-align: right; font-variant-numeric: tabular-nums; font-size: var(--fs-sub); white-space: nowrap; }
 .wt-a.neg { color: var(--paid); }
+
+.wt-notice { background: var(--unpaid-soft); border-radius: 12px; padding: var(--s3); margin-bottom: var(--s3); font-size: var(--fs-sub); line-height: 1.5; }
+.wt-notice p { margin: 0 0 var(--s2); }
+.wt-notice .btn { width: 100%; }

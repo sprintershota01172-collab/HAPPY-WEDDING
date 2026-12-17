@@ -25,7 +25,7 @@ export function itemCard({ act, id, title, sub = '', status = '', cost, paid, un
 const has = (v) => v !== null && v !== undefined && v !== '';
 const fmtU = (u) => (u < 0 ? '-' : '') + Math.abs(u).toLocaleString('ja-JP');
 // 明細がない項目は「見積もり × 1」の1行で出す（数字を変えると明細として保存）
-const rowsOf = (it) => (hasLines(it) ? it.lines : [{ n: '見積もり', u: Number(has(it.latest) ? it.latest : it.initial) || 0, q: 1 }]);
+const rowsOf = (it) => (hasLines(it) ? it.lines : [{ n: '金額（明細なし）', u: Number(has(it.latest) ? it.latest : it.initial) || 0, q: 1 }]);
 
 // 費用項目1件：見出し（項目名・合計）と、内容・単価・数量・合計の行
 function itemBlock(x, today) {
@@ -68,7 +68,10 @@ export function renderWedding(ctx) {
 
   const order = (x) => (x.it.auto ? 999 : WEDDING_CATS.includes(x.it.cat) ? WEDDING_CATS.indexOf(x.it.cat) : 900);
   const items = c.wItems.slice().sort((a, b) => order(a) - order(b));
-  return head + `<p class="hint muted tiny wt-hint">単価と数量を直接変えられます。項目名を押すと支払いや詳細を入力できます。</p>
+  // 見積書から取り込んだ項目に明細がない（古い版で取り込んだ等）ときは、明細つきの取り込みを案内する
+  const noLines = c.wItems.filter((x) => !x.it.auto && (x.it.est || String(x.it.id).startsWith('est-')) && !hasLines(x.it)).length;
+  const notice = noLines ? `<div class="wt-notice"><p><b>${noLines}項目に明細（単価・数量）が入っていません。</b>今は項目の合計が1行で出ています。「明細つき」の見積書ファイルを取り込むと、PDFどおりの単価と数量が入ります（合計や支払いは変わりません）。</p><button class="btn" data-act="import-estimate">見積書を取り込む</button></div>` : '';
+  return head + notice + `<p class="hint muted tiny wt-hint">単価と数量を直接変えられます。項目名を押すと支払いや詳細を入力できます。</p>
     <div class="wt">
       <div class="wt-colhead"><span>内容</span><span>単価</span><span>数量</span><span>合計</span></div>
       ${items.map((x) => itemBlock(x, c.today)).join('')}

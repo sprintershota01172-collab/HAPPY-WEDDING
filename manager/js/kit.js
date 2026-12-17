@@ -46,68 +46,103 @@
     setTimeout(() => el.removeEventListener('click', stop, { capture: true }), 60);
   }
 
-  // キーボードの高さを --kb に入れ、Safariが画面をずらしたら戻す
+  // キーボードの高さを --kb に入れる。
+  // 揺れの原因は「Safari が画面全体をずらす」動きと、それを直そうとするこちらの動きが重なること。
+  // そこで、欄を指で押したときは、Safari に任せず、キーボードが出る前に欄をキーボードより上へ
+  // 中身のスクロールだけで移してからフォーカスする。欄はもう見えているので Safari は画面をずらさない。
+  const TEXTY = 'input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=button]):not([type=submit]):not([type=reset]):not([type=range]):not([type=color]):not([type=date]):not([type=time]):not([type=datetime-local]):not([type=month]):not([type=week]), textarea';
+  const FIELD = TEXTY + ', select, input[type=date], input[type=time], input[type=datetime-local], input[type=month]';
+  let kbApplied = 0;
   function viewport() {
     const vv = window.visualViewport, root = document.documentElement;
     if (!vv) return;
-    // キーボードの高さ。前回の実測を覚えておき、押した瞬間（キーボードが出る前）の予想に使う
-    const KEY = 'k-kbh';
-    const guess = () => { const v = Number(localStorage.getItem(KEY)); return v > 120 && v < window.innerHeight * 0.7 ? v : Math.round(window.innerHeight * 0.42); };
-    let applied = 0, timer = 0, check = 0, lastResize = 0;
+    // キーボードの高さは種類（数字・文字）ごとに前回の実測を覚えておき、出る前の予想に使う
+    const kind = (el) => (/^(numeric|decimal|tel)$/.test(el?.inputMode || '') || /^(number|tel)$/.test(el?.type || '') ? 'n' : 't');
+    const guess = (el) => {
+      const v = Number(localStorage.getItem('k-kbh-' + kind(el)));
+      return v > 120 && v < innerHeight * 0.7 ? v : Math.round(innerHeight * (kind(el) === 'n' ? 0.42 : 0.47));
+    };
+    const open = () => Math.round(Math.max(0, innerHeight - vv.height)) > 80;
+    let timer = 0, check = 0, lastResize = 0;
     const set = (kb) => {
-      if (kb === applied) return;
+      if (kb === kbApplied) return;
       root.style.setProperty('--kb', kb + 'px');
       root.classList.toggle('k-kb', kb > 0);  // 画面の高さは変えず、下に余白を足すだけ（見えている中身は動かない）
-      applied = kb;
+      kbApplied = kb;
     };
-    const isField = (el) => !!el && el.matches?.('input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=button]), textarea, select');
-    // 欄を押した瞬間は、キーボードの分の余白を下に足すだけ（見えている中身は動かさない）。
-    // 欄を見える位置へ動かすのは Safari に任せる（こちらでも動かすと、2回動いて上下にぶれる）
+
+    // 指で欄を押したとき（短いタップだけ。長押しや動かしたときは Safari の標準の動きのまま）
+    let tap = null;
+    document.addEventListener('touchstart', (e) => {
+      const t = e.touches[0];
+      tap = e.touches.length === 1 ? { x: t.clientX, y: t.clientY, at: e.timeStamp, el: e.target.closest?.(TEXTY) } : null;
+    }, { passive: true, capture: true });
+    document.addEventListener('touchmove', (e) => {
+      if (tap && Math.hypot(e.touches[0].clientX - tap.x, e.touches[0].clientY - tap.y) > 10) tap = null;
+    }, { passive: true, capture: true });
+    document.addEventListener('touchend', (e) => {
+      const t = tap; tap = null;
+      const el = t?.el;
+      if (!el || e.timeStamp - t.at > 450 || document.activeElement === el || el.disabled || el.readOnly || vv.scale > 1.01) return;
+      if (e.target.closest?.(TEXTY) !== el || !el.isConnected) return;
+      e.preventDefault();                    // Safari 自身のフォーカス（と画面ずらし）を止める
+      const kb = open() ? Math.max(kbApplied, Math.round(innerHeight - vv.height)) : Math.max(kbApplied, guess(el));
+      set(kb);
+      reveal(el, kb, true);                  // キーボードの上に収まるよう、中身だけ動かす（必要なときだけ）
+      el.focus({ preventScroll: true });     // 指の操作の中で呼ぶのでキーボードは出る
+    }, { capture: true });
+
+    // ほかの方法でのフォーカス（キーボード上の矢印など）は、余白を足すだけで Safari に任せる
     document.addEventListener('focusin', (e) => {
-      if (!isField(e.target) || vv.scale > 1.01) return;
-      if (!applied) set(guess());
-      // キーボードが出なかったとき（外付けキーボードなど）は、足した余白を戻す
+      const el = e.target;
+      if (!el?.matches?.(FIELD) || vv.scale > 1.01) return;
+      if (!kbApplied) set(guess(el));
       const at = Date.now();
       clearTimeout(check); check = setTimeout(() => { if (lastResize < at) settle(); }, 900);
     });
+
     // キーボードの動きが落ち着いてから、実際の高さと比べる
     function settle() {
       const zoomed = vv.scale > 1.01;
-      let kb = zoomed ? 0 : Math.round(Math.max(0, window.innerHeight - vv.height));
+      let kb = zoomed ? 0 : Math.round(Math.max(0, innerHeight - vv.height));
       if (kb <= 80) kb = 0;
+      const el = document.activeElement;
       if (!kb) {
         set(0);
         // 閉じたときだけ、Safari がずらしたままの画面を戻す（開いている間に戻すと上下に揺れる）
-        if (!zoomed && (window.scrollY || vv.offsetTop > 0)) window.scrollTo(0, 0);
+        if (!zoomed && vv.offsetTop > 0) window.scrollTo(0, 0);
         return;
       }
-      try { localStorage.setItem(KEY, String(kb)); } catch { /* 保存できなくても動く */ }
-      // 予想と大きく違ったときだけ直す（予測変換バーの出入りくらいでは動かさない）
-      if (!applied || Math.abs(kb - applied) >= 60) set(kb);
-      // Safari が動かしたあとも欄が隠れているときだけ、隠れている分だけ動かす
-      reveal(document.activeElement, applied);
+      try { localStorage.setItem('k-kbh-' + kind(el), String(kb)); } catch { /* 保存できなくても動く */ }
+      // 余白は増やすだけ（減らすと中身やシートが下へ動くため。閉じたときにまとめて戻す）
+      if (kb > kbApplied) set(kb);
+      // それでも欄が隠れているときだけ、隠れている分だけ動かす
+      reveal(el, kbApplied);
     }
     const update = () => { lastResize = Date.now(); clearTimeout(timer); timer = setTimeout(settle, 150); };
     vv.addEventListener('resize', update);
     vv.addEventListener('scroll', update);
   }
 
-  // 入力中の欄が、キーボードや上の見出しに隠れているときだけ、隠れている分だけスクロールする
-  function reveal(el = document.activeElement, kb) {
+  // 入力中の欄が、キーボードや上の見出しに隠れているときだけ、中身のスクロールで見える位置へ動かす。
+  // before=true はキーボードが出る前（kb の分が下に隠れる前提で計算する）
+  function reveal(el = document.activeElement, kb, before = false) {
     if (!el || !el.matches?.('input, textarea, select')) return;
     let sc = el.parentElement;
     while (sc && !(sc.scrollHeight > sc.clientHeight && /(auto|scroll)/.test(getComputedStyle(sc).overflowY))) sc = sc.parentElement;
     if (!sc) return;
-    if (kb === undefined) kb = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--kb')) || 0;
-    const box = sc.getBoundingClientRect();
-    // 実際に見えている範囲（Safari が画面全体をずらしている分も含めて判断する）
+    if (kb === undefined) kb = kbApplied;
     const vv = window.visualViewport;
+    const box = sc.getBoundingClientRect();
+    // 実際に見える範囲（Safari が画面全体をずらしている分も含める）
     const viewTop = vv ? vv.offsetTop : 0;
-    const viewBottom = vv ? vv.offsetTop + vv.height : window.innerHeight - kb;
-    const visBottom = Math.min(box.bottom, viewBottom) - 12;
+    const viewBottom = vv && !before && innerHeight - vv.height > 80 ? vv.offsetTop + vv.height : viewTop + innerHeight - kb;
+    const visBottom = Math.min(box.bottom, viewBottom) - 16;
     const visTop = Math.max(box.top + 44, viewTop + 8);  // 上に固定された見出しの分
     const r = el.getBoundingClientRect();
-    if (r.top >= visTop && r.bottom <= visBottom) return;
+    // 押す前（before）は指で触れた欄なので上側は見えている。キーボードに隠れる場合だけ動かす
+    if ((before || r.top >= visTop) && r.bottom <= visBottom) return;
+    if (visBottom - visTop < r.height) return;           // 収まる場所がないときは動かさない
     sc.scrollTop += r.bottom > visBottom ? r.bottom - visBottom : r.top - visTop;
   }
 

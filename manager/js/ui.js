@@ -24,6 +24,7 @@ export function initSheet() {
     const ok = current.onSave($('#sheet-body'));
     if (ok !== false) closeSheet();
   });
+  $('#sheet-body').addEventListener('focusout', () => setTimeout(() => { if (refreshLater && !typingInSheet()) refreshSheet(); }, 0));
   $('#sheet-body').addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && !e.isComposing && e.target.matches('input:not([type=file])') && current?.onSave && !current.noEnter) {
       e.preventDefault(); $('#sheet-save').click();
@@ -49,8 +50,13 @@ export function openSheet(opt) {
 }
 export function closeSheet() { if (sheetCtl?.isOpen) sheetCtl.close(); }
 export function sheetOpen() { return !!sheetCtl?.isOpen; }
+// シートの中で入力している間は作り直さない（欄が消えてキーボードが閉じ、開き直すのを防ぐ）。欄を離れたら作り直す
+let refreshLater = false;
+const typingInSheet = () => { const a = document.activeElement; return !!a && $('#sheet-body').contains(a) && a.matches('input, textarea, select'); };
 export function refreshSheet() {
   if (!current?.live || !sheetCtl.isOpen) return;
+  if (typingInSheet()) { refreshLater = true; return; }
+  refreshLater = false;
   const body = $('#sheet-body'); const top = body.scrollTop;
   body.innerHTML = current.live(); bindForm(body); if (current.onMount) current.onMount(body); body.scrollTop = top;
 }

@@ -40,11 +40,10 @@ export function renderHome(ctx) {
   if (shortDate) alerts.push(`<button class="alert" data-act="open-schedule">${fmtDate(shortDate)} の支払いで現金が足りなくなる見込み</button>`);
   const overdue = c.schedule.filter((r) => r.status === 'overdue').length;
   if (overdue) alerts.push(`<button class="alert" data-act="open-schedule">支払い期限を過ぎた未払いが${overdue}件あります</button>`);
-  if (c.wedding.left < 0 && c.wedding.budget > 0) alerts.push(`<button class="alert w" data-tab-go="wedding">結婚式が予算を ${yen(-c.wedding.left)} 超えています</button>`);
-  if (c.trip.left < 0 && c.trip.budget > 0) alerts.push(`<button class="alert w" data-tab-go="trip">新婚旅行が予算を ${yen(-c.trip.left)} 超えています</button>`);
   for (const w of c.warnings.slice(0, 2)) alerts.push(`<button class="alert w" data-act="open-warning" data-id="${esc(w.id)}" data-kind="${w.kind}">${esc(w.text)}</button>`);
 
-  const stat = (k, v, act, cls = '') => `<button class="stat" ${act}><span class="k">${k}</span><span class="v ${cls}">${v}</span></button>`;
+  // 押すと開く先は1つずつ別にする（同じ画面に行くボタンを並べない）。act がないものは表示だけ
+  const stat = (k, v, act, cls = '') => (act ? `<button class="stat" ${act}>` : '<div class="stat">') + `<span class="k">${k}</span><span class="v ${cls}">${v}</span>` + (act ? '</button>' : '</div>');
 
   return `
   <button class="hero" data-act="explain-burden" aria-label="最終自己負担見込みの内訳">
@@ -62,17 +61,14 @@ export function renderHome(ctx) {
   </button>
   ${alerts.length ? `<div class="alerts">${alerts.slice(0, 3).join('')}</div>` : ''}
   <div class="sec">
-    <div class="sec-head"><h2>予算と資金</h2><button class="link" data-act="open-report">分析レポート</button></div>
+    <div class="sec-head"><h2>予想額と資金</h2><button class="link" data-act="open-report">分析レポート</button></div>
     <div class="stats">
-      ${stat('結婚式の予算', c.wedding.budget > 0 ? yen(c.wedding.budget) : '未設定', 'data-act="edit-budgets"')}
-      ${stat('新婚旅行の予算', c.trip.budget > 0 ? yen(c.trip.budget) : '未設定', 'data-act="edit-budgets"')}
-      ${stat('総予算', c.totalBudget > 0 ? yen(c.totalBudget) : '未設定', 'data-act="edit-budgets"')}
-      ${stat('支払い済み', yen(c.totalPaid), 'data-act="open-schedule" data-filter="paid"', 'pos')}
-      ${stat('今後の支払い', yen(c.totalUnpaid), 'data-act="open-schedule"', 'warn')}
-      ${stat('予算残額', c.totalBudget > 0 ? yen(c.budgetLeft) : '未設定', 'data-act="open-report"', c.budgetLeft < 0 && c.totalBudget > 0 ? 'neg' : '')}
-      ${stat('現在の貯蓄（現金）', yen(c.cash), 'data-tab-go="funds"')}
-      ${stat('今後の入金予定', yen(c.firmIncome + c.tentativeIncome), 'data-tab-go="funds"')}
+      ${stat('結婚式の予想額', yen(c.wedding.cost), 'data-tab-go="wedding"')}
+      ${stat('新婚旅行の予想額', yen(c.trip.cost), 'data-tab-go="trip"')}
       ${stat('ご祝儀の予想額', yen(c.gifts.expectedTotal), 'data-tab-go="guests"')}
+      ${stat('支払い済み', yen(c.totalPaid), '', 'pos')}
+      ${stat('今後の支払い', yen(c.totalUnpaid), '', 'warn')}
+      ${stat('現在の貯蓄（現金）', yen(c.cash), 'data-tab-go="funds"')}
     </div>
   </div>
   <div class="sec">

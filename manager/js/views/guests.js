@@ -30,7 +30,7 @@ export function renderGuests(ctx) {
 
   if (!db.guests.length) {
     return head + `<div class="empty"><p>すでに受け取ったご祝儀は「受け取ったご祝儀」から、これからの分はゲストとして予想額を登録します。新郎側・新婦側に分けて集計します。招待予定は約${esc(db.settings.guestPlan || 0)}名です。</p>
-      <div class="btn-row"><button class="btn" data-act="add-guest">1人ずつ追加</button><button class="btn ghost" data-act="bulk-guests">名前をまとめて追加</button></div></div>`;
+      <div class="btn-row"><button class="btn ghost" data-act="bulk-guests">名前をまとめて追加</button></div></div>`;
   }
   return head + `<div class="list">${list.map((x) => guestRow(x)).join('') || '<p class="muted small" style="padding:12px 0">この条件のゲストはいません。</p>'}</div>
     <div class="btn-row"><button class="btn ghost" data-act="bulk-guests">名前をまとめて追加</button><button class="btn ghost" data-act="receive-mode">受取額を続けて入力</button></div>`;

@@ -118,6 +118,7 @@ function render() {
     $('#top-title').textContent = TITLES[ui.tab];
     $$('.tabs [data-tab]').forEach((b) => (b.dataset.tab === ui.tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
     const tv = ui.tripView;
+    $('#fab').hidden = ui.tab !== 'home'; // 「＋」はホームだけ（各タブには追加ボタンが画面内にある）
     $('#fab-label').textContent = ui.tab === 'trip' ? (tv === 'booking' ? '予約費用' : '現地支出') : FAB[ui.tab];
     if (scrollPos[ui.tab] != null) main.scrollTop = scrollPos[ui.tab];
     refreshSheet();

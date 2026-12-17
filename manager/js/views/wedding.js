@@ -54,17 +54,16 @@ export function renderWedding(ctx) {
   const view = ui.weddingView || 'items';
   const head = `
   <div class="panel wt-sum"><div class="summary">
-    <div class="stat"><span class="k">予算</span><span class="v">${w.budget > 0 ? yen(w.budget) : '<span class="muted">未設定</span>'}</span></div>
-    <div class="stat"><span class="k">見込み</span><span class="v ${w.left < 0 && w.budget > 0 ? 'neg' : ''}" data-ws="cost">${yen(w.cost)}</span></div>
+    <div class="stat"><span class="k">予想額</span><span class="v" data-ws="cost">${yen(w.cost)}</span></div>
     <div class="stat"><span class="k">支払い済み</span><span class="v pos">${yen(w.paid)}</span></div>
     <div class="stat"><span class="k">未払い</span><span class="v warn" data-ws="unpaid">${yen(w.unpaid)}</span></div>
   </div>
-  ${summaryBar(w.cost, w.paid, w.budget)}
-  <div class="summary-note"><span data-ws="left">${leftText(w.left, w.budget)}</span><span>${ctx.db.settings.venue ? esc(ctx.db.settings.venue) + '・' : ''}${fmtDate(ctx.db.settings.weddingDate, { year: true })}</span></div></div>
+  ${summaryBar(w.cost, w.paid, 0)}
+  <div class="summary-note"><span data-ws="left">${paidText(w)}</span><span>${ctx.db.settings.venue ? esc(ctx.db.settings.venue) + '・' : ''}${fmtDate(ctx.db.settings.weddingDate, { year: true })}</span></div></div>
   <div class="toolbar"><div class="seg" role="group" aria-label="表示"><button data-act="wview" data-v="items" aria-pressed="${view === 'items'}">費用項目</button><button data-act="wview" data-v="compare" aria-pressed="${view === 'compare'}">見積もり比較</button><button data-act="wview" data-v="log" aria-pressed="${view === 'log'}">変更履歴</button></div></div>`;
 
   if (!c.wItems.length) {
-    return head + `<div class="empty"><p>費用項目がありません。見積書の項目を追加すると、予算との差と未払いが自動で計算されます。</p><button class="btn" data-act="add-witem">費用項目を追加</button></div>`;
+    return head + `<div class="empty"><p>費用項目がありません。見積書の項目を追加すると、予想額と未払いが自動で計算されます。</p><button class="btn" data-act="add-witem">費用項目を追加</button></div>`;
   }
 
   if (view === 'compare') return head + compareView(c);
@@ -78,10 +77,11 @@ export function renderWedding(ctx) {
   return head + notice + `<div class="wt">
       <div class="wt-colhead"><span>内容</span><span>単価</span><span>数量</span><span>合計</span></div>
       ${items.map((x) => itemBlock(x, c.today)).join('')}
-    </div>`;
+    </div>
+    <div class="btn-row"><button class="btn ghost" data-act="add-witem">＋ 費用項目を追加</button></div>`;
 }
 
-const leftText = (left, budget) => (!(budget > 0) ? '予算は未設定（ホームの予算から設定）' : left >= 0 ? `予算の残り ${yen(left)}` : `<span class="neg">予算超過 ${yen(-left)}</span>`);
+const paidText = (w) => `支払い済み ${w.cost > 0 ? Math.round((w.paid / w.cost) * 100) : 0}%`;
 
 // ---------- 一覧での単価・数量の入力 ----------
 // 入力中はその場で合計を計算して見せ、欄を離れたら保存する
@@ -125,7 +125,7 @@ export function initWeddingTable(app) {
     for (const x of c.wItems) { const el = main.querySelector(`[data-itot="${x.it.id}"]`); if (el) el.textContent = yen(x.c.cost); }
     const w = c.wedding;
     const set = (k, h) => { const el = main.querySelector(`[data-ws="${k}"]`); if (el) el.innerHTML = h; };
-    set('cost', yen(w.cost)); set('unpaid', yen(w.unpaid)); set('left', leftText(w.left, w.budget));
+    set('cost', yen(w.cost)); set('unpaid', yen(w.unpaid)); set('left', paidText(w));
   };
   // 単価・数量の欄を押したら中身を選び、打った数字で置き換わるようにする
   main.addEventListener('focusin', (e) => { const t = e.target; if (t.matches('.wt-u, .wt-q')) setTimeout(() => { if (document.activeElement === t) t.select(); }, 0); });

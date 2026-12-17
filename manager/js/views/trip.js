@@ -19,13 +19,13 @@ export function renderTrip(ctx) {
     ${kv.length ? `<div class="kv">${kv.map(([k, v]) => `<span>${k}</span><span>${esc(v)}</span>`).join('')}</div>` : '<div class="meta" style="margin-top:4px">タップしてフライト・ホテル・予約番号を登録</div>'}
   </button>
   <div class="panel" style="margin-top:12px"><div class="summary">
-    <div class="stat"><span class="k">予算</span><span class="v">${tr.budget > 0 ? yen(tr.budget) : '<span class="muted">未設定</span>'}</span></div>
-    <div class="stat"><span class="k">見込み</span><span class="v ${tr.left < 0 && tr.budget > 0 ? 'neg' : ''}">${yen(tr.cost)}</span></div>
+    <div class="stat"><span class="k">予想額</span><span class="v">${yen(tr.cost)}</span></div>
     <div class="stat"><span class="k">支払い済み</span><span class="v pos">${yen(tr.paid)}</span></div>
+    <div class="stat"><span class="k">未払い</span><span class="v warn">${yen(Math.max(0, tr.unpaid))}</span></div>
     <div class="stat"><span class="k">現地支出</span><span class="v">${yen(tr.localSpent)}</span></div>
   </div>
-  ${summaryBar(tr.cost, tr.paid, tr.budget)}
-  <div class="summary-note"><span>${!(tr.budget > 0) ? '予算は未設定' : tr.left >= 0 ? `使える残り予算 ${yen(tr.left)}` : `<span class="neg">予算超過 ${yen(-tr.left)}</span>`}</span><span>予約 ${yen(tr.bookingCost)}・現地 ${yen(Math.max(tr.localBudget, tr.localSpent))}</span></div></div>
+  ${summaryBar(tr.cost, tr.paid, 0)}
+  <div class="summary-note"><span>支払い済み ${tr.cost > 0 ? Math.round((tr.paid / tr.cost) * 100) : 0}%</span><span>予約 ${yen(tr.bookingCost)}・現地 ${yen(Math.max(tr.localBudget, tr.localSpent))}</span></div></div>
   <div class="toolbar">
     <div class="seg" role="group" aria-label="表示"><button data-act="tview" data-v="booking" aria-pressed="${view === 'booking'}">予約費用</button><button data-act="tview" data-v="local" aria-pressed="${view === 'local'}">現地支出</button><button data-act="tview" data-v="days" aria-pressed="${view === 'days'}">日別予算</button></div>
   </div>
@@ -37,7 +37,7 @@ export function renderTrip(ctx) {
       const { it, c: ic } = x;
       const curTxt = it.booked != null && it.booked !== '' && it.cur && it.cur !== 'JPY' ? fmtCur(it.booked, it.cur) + '・' : '';
       const st = ic.unpaid <= 0 && ic.cost > 0 ? '<span class="chip paid">支払い完了</span>' : ic.paid > 0 ? '<span class="chip unpaid">一部支払い</span>' : '<span class="chip unpaid">未払い</span>';
-      return itemCard({ act: 'edit-titem', id: it.id, title: esc(it.name), sub: esc(curTxt + [it.cat, it.vendor, it.ref ? '予約番号 ' + it.ref : '', it.status].filter(Boolean).join('・')) + (ic.over > 0 ? ` <span class="neg">予算超過 ${yen(ic.over)}</span>` : ''), status: st, cost: ic.cost, paid: ic.paid, unpaid: ic.unpaid, costLabel: '見込み' });
+      return itemCard({ act: 'edit-titem', id: it.id, title: esc(it.name), sub: esc(curTxt + [it.cat, it.vendor, it.ref ? '予約番号 ' + it.ref : '', it.status].filter(Boolean).join('・')) + (ic.over > 0 ? ` <span class="neg">予想額より ${yen(ic.over)} 高い</span>` : ''), status: st, cost: ic.cost, paid: ic.paid, unpaid: ic.unpaid, costLabel: '見込み' });
     }).join('')}</div>` : '';
     html += `<div class="btn-row"><button class="btn ghost" data-act="add-titem" data-phase="booking">予約費用を追加</button></div>`;
   } else if (view === 'local') {
@@ -48,7 +48,7 @@ export function renderTrip(ctx) {
       ${local.map((x) => `<button class="hbar" data-act="edit-titem" data-id="${x.it.id}" style="width:100%;text-align:left"><span class="name">${esc(x.it.name)}</span><span class="track"><i style="width:${(x.c.paid / maxv) * 100}%;${x.c.budget && x.c.paid > x.c.budget ? 'background:var(--danger)' : ''}"></i>${x.c.budget ? `<b style="left:${(x.c.budget / maxv) * 100}%"></b>` : ''}</span><span class="val">${yen(x.c.paid)}<span class="muted tiny"> / ${yen(x.c.budget)}</span></span></button>`).join('')}
       <div class="legend"><span><i style="background:var(--accent-2)"></i>実際の支出</span><span><i style="background:var(--text);width:2px"></i>予算</span></div>`
       : `<div class="note">食事・ショッピングなど現地で使うお金の予算を、カテゴリーごとに設定できます。<button class="link" data-act="add-titem" data-phase="local">予算を追加</button></div>`;
-    html += `<div class="sec-head" style="margin-top:16px"><h3>現地支出の記録</h3></div>`;
+    html += `<div class="sec-head" style="margin-top:16px"><h3>現地支出の記録</h3>${pays.length ? '<button class="link" data-act="add-local">記録する</button>' : ''}</div>`;
     html += pays.length ? `<div class="list">${pays.map((p) => {
       const it = db.tripItems.find((x) => x.id === p.itemId);
       return `<button class="row" data-act="edit-payment" data-id="${p.id}"><div class="row-date"><b>${p.paidOn ? Number(p.paidOn.slice(5, 7)) + '/' + Number(p.paidOn.slice(8)) : '—'}</b><span>${p.paidOn ? '日月火水木金土'[new Date(p.paidOn + 'T00:00').getDay()] : ''}</span></div><div class="row-main"><div class="row-title">${esc(p.title || it?.name || '現地支出')}</div><div class="row-sub">${esc([it?.cat, p.method].filter(Boolean).join('・'))}</div></div><div class="row-end"><span class="row-amt">${yen(paymentJPY(p, db.rates).jpy)}</span>${p.cur && p.cur !== 'JPY' ? `<span class="tiny muted">${fmtCur(p.amount, p.cur)}</span>` : ''}</div></button>`;

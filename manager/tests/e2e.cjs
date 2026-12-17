@@ -55,7 +55,7 @@ const heroText = (page) => page.evaluate(() => document.querySelector('.hero')?.
   console.log('初期', JSON.stringify(c0));
 
   console.log('テスト1 結婚式費用を追加すると合計が変わる');
-  await tab(A, 'wedding'); await A.click('#fab'); await A.waitForTimeout(400);
+  await tab(A, 'wedding'); await A.locator('#main [data-act=add-witem]').last().click(); await A.waitForTimeout(400);
   await fill(A, 'name', '会場装花（メイン・ゲスト卓）'); await fill(A, 'initial', '35万'); await save(A);
   const c1 = await C(A);
   ok(c1.wcost === c0.wcost + 350000, `結婚式費用 ${c0.wcost} → ${c1.wcost}（+350,000）`);
@@ -81,7 +81,7 @@ const heroText = (page) => page.evaluate(() => document.querySelector('.hero')?.
   for (let i = 0; i < 3 && await A.locator('#sheet-cancel').isVisible(); i++) await close(A);
 
   console.log('テスト3 ご祝儀を追加すると自己負担が変わる');
-  await tab(A, 'guests'); await A.click('#fab'); await A.waitForTimeout(400);
+  await tab(A, 'guests'); await A.locator('#main [data-act=add-guest]').first().click(); await A.waitForTimeout(400);
   await fill(A, 'name', '佐藤 健'); await fill(A, 'expected', '30000'); await save(A);
   await fill(A, 'name', '田中家'); await fill(A, 'expected', '100000'); await fill(A, 'count', '3'); await save(A);
   await close(A);
@@ -95,7 +95,7 @@ const heroText = (page) => page.evaluate(() => document.querySelector('.hero')?.
 
   console.log('テスト4 外貨の円換算');
   await tab(A, 'trip'); await A.click('.seg button:nth-child(2)'); await A.waitForTimeout(300);
-  await A.click('#fab'); await A.waitForTimeout(400);
+  await A.locator('#main [data-act=add-local]').first().click(); await A.waitForTimeout(400);
   await A.selectOption('#sheet-body select[data-k="cur"]', 'USD'); await fill(A, 'amount', '200.50');
   await A.selectOption('#sheet-body select[data-k="accountId"]', 'seed-a-bride'); await save(A);
   const c4 = await C(A);
@@ -103,7 +103,7 @@ const heroText = (page) => page.evaluate(() => document.querySelector('.hero')?.
   ok(pay && pay.jpy === 30075 && c4.tpaid === c3b.tpaid + 30075, `200.50 USD × 150 = ${pay?.jpy}円（支払い時点で確定）`);
   ok(c4.acc['seed-a-bride'] === 1000000 - 30075, `新婦の貯蓄から差し引き ${c4.acc['seed-a-bride']}`);
   await A.click('.seg button:nth-child(1)'); await A.waitForTimeout(300);
-  await A.click('#fab'); await A.waitForTimeout(400);
+  await A.locator('#main [data-act=add-titem][data-phase=booking]').first().click(); await A.waitForTimeout(400);
   await fill(A, 'name', 'ホテル（ワイキキ）'); await A.selectOption('#sheet-body select[data-k="cur"]', 'USD'); await fill(A, 'booked', '2,400'); await save(A);
   const c4b = await C(A);
   ok(c4b.tcost - c4.tcost === 360000, `予約 2,400 USD（未払い）→ 旅行費用 +${c4b.tcost - c4.tcost}`);
@@ -166,13 +166,13 @@ const heroText = (page) => page.evaluate(() => document.querySelector('.hero')?.
   const ib = await B.evaluate((id) => window.__hwm.store.get('weddingItems', id), itemId);
   ok(ia.latest === 400000 && ia.name === '会場装花（変更後）' && ib.latest === 400000 && ib.name === ia.name, '同じ項目の別々の欄を同時に編集 → 両方の変更が残る');
   // B が UI からゲスト追加 → A に届く
-  await tab(B, 'guests'); await B.click('#fab'); await B.waitForTimeout(400);
+  await tab(B, 'guests'); await B.locator('#main [data-act=add-guest]').first().click(); await B.waitForTimeout(400);
   await fill(B, 'name', '鈴木 花子'); await fill(B, 'expected', '30000'); await save(B); await close(B); await B.waitForTimeout(1200);
   ok(await A.evaluate(() => window.__hwm.store.list('guests').some((g) => g.name === '鈴木 花子')), 'B が追加したゲストが A に届く');
   await tab(A, 'guests'); ok((await A.locator('.row-title', { hasText: '鈴木 花子' }).count()) === 1, 'A の画面にも表示される');
   // オフライン中の入力
   await A.ctx.setOffline(true); await A.waitForTimeout(300);
-  await A.click('#fab'); await A.waitForTimeout(400); await fill(A, 'name', '高橋 一郎'); await fill(A, 'expected', '50000'); await save(A); await close(A);
+  await A.locator('#main [data-act=add-guest]').first().click(); await A.waitForTimeout(400); await fill(A, 'name', '高橋 一郎'); await fill(A, 'expected', '50000'); await save(A); await close(A);
   await A.waitForTimeout(500);
   ok((await A.textContent('#sync-status')).includes('オフライン'), 'オフライン表示になる');
   ok(!(await B.evaluate(() => window.__hwm.store.list('guests').some((g) => g.name === '高橋 一郎'))), 'オフライン中は B に届かない（A の端末には保存済み）');

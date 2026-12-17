@@ -325,7 +325,7 @@ const T_INFO = [
   { k: 'memo', t: 'textarea', label: 'メモ', more: true },
 ];
 const T_MONEY = [
-  { k: 'budget', t: 'amount', label: '予算（円）' },
+  { k: 'budget', t: 'amount', label: '予想額（円）', hint: '予約前のおおよその金額' },
   { k: 'booked', t: 'money', cur: 'cur', label: '予約金額', full: true, show: 'phase=booking', hint: '外貨なら通貨を選択' },
   { k: 'paidTotal', t: 'amount', label: '支払い済み額（円）', show: 'phase=booking&cur=JPY', hint: '変えると差額を支払い記録で自動調整' },
 ];
@@ -356,7 +356,7 @@ export function editTripItem(id, preset = {}) {
 }
 function saveTripItem(root, id) {
   const r = validate(root, T_FIELDS, (x) => {
-    if (x.phase === 'booking' && x.booked == null && x.budget == null) return { budget: '予算か予約金額のどちらかを入力してください' };
+    if (x.phase === 'booking' && x.booked == null && x.budget == null) return { budget: '予想額か予約金額のどちらかを入力してください' };
     const e = paidAdjustError(id, x.paidTotal); return e ? { paidTotal: e } : null;
   });
   if (!r.ok) return false;
@@ -948,10 +948,8 @@ export function editRate(cur) {
   });
 }
 
-// ---------- 予算・基本情報 ----------
+// ---------- 基本情報 ----------
 const B_FIELDS = [
-  { k: 'weddingBudget', t: 'amount', label: '結婚式の総予算', req: true },
-  { k: 'tripBudget', t: 'amount', label: '新婚旅行の総予算', req: true },
   { k: 'weddingDate', t: 'date', label: '挙式日', req: true },
   { k: 'guestPlan', t: 'number', label: '招待予定人数' },
   { k: 'venue', t: 'text', label: '会場', full: true },
@@ -961,11 +959,10 @@ const B_FIELDS = [
 export function editBudgets() {
   const rec = S().get('settings', 'main');
   openSheet({
-    title: '予算と基本情報', html: fieldsHTML(B_FIELDS, rec) + `<div class="calc-line" style="margin-top:12px"><span>総予算（自動）</span><span id="bsum">${yen((rec.weddingBudget || 0) + (rec.tripBudget || 0))}</span></div>`,
-    onMount: (root) => root.addEventListener('input', () => { const a = parseAmount(root.querySelector('[data-k="weddingBudget"]').value) || 0; const b = parseAmount(root.querySelector('[data-k="tripBudget"]').value) || 0; root.querySelector('#bsum').textContent = yen(a + b); }),
+    title: '基本情報', html: fieldsHTML(B_FIELDS, rec),
     onSave: (root) => {
       const r = validate(root, B_FIELDS); if (!r.ok) return false;
-      S().patch('settings', 'main', { ...r.v, groomName: r.v.groomName || '新郎', brideName: r.v.brideName || '新婦' }, { label: '予算' });
+      S().patch('settings', 'main', { ...r.v, groomName: r.v.groomName || '新郎', brideName: r.v.brideName || '新婦' }, { label: '基本情報' });
       toast('保存しました'); return true;
     },
   });

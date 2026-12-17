@@ -364,7 +364,7 @@ details.more[open] > summary { margin-bottom: var(--s2); }
 /* ---------- 結婚式タブ：内容・単価・数量・合計の一覧（小さめの文字で1画面に多く並べる） ---------- */
 .wt { --wt-cols: minmax(0, 1fr) 72px 38px 68px; }
 .wt-sum { padding: 8px 10px; }
-.wt-sum .summary { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.wt-sum .summary { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .wt-sum .summary .stat { padding: 0 0 0 6px; border-left: 1px solid var(--line); }
 .wt-sum .summary .stat:first-child { padding-left: 0; border-left: 0; }
 .wt-sum .summary .stat:nth-child(odd):not(:first-child) { padding-left: 6px; border-left: 1px solid var(--line); }
@@ -449,3 +449,4 @@ details.more[open] > summary { margin-bottom: var(--s2); }
 .has-pend .fab { bottom: calc(var(--tab-h) + env(safe-area-inset-bottom, 0px) + var(--s3) + 52px); }
 .lg-pend .lg { border: 1.5px dashed #d9c77a; background: var(--yellow-2); }
 .lg-pend-h { color: var(--yellow-ink); }
+.fab[hidden] { display: none; }

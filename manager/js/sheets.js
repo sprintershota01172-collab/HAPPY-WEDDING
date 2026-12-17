@@ -85,8 +85,8 @@ function reportHTML() {
   const rec = c.recoveryRate;
   return `
   <div class="calc-line"><span>最終自己負担見込み</span><span>${yen(c.finalBurden)}</span><span>総費用（見込み）</span><span>${yen(c.totalCost)}</span><span>− ご祝儀見込み</span><span>${yen(c.gifts.forecast)}</span><span>− 親の援助・補助金</span><span>${yen(c.support)}</span></div>
-  <div class="report-card"><h3>予算と実績（黒い線が予算）</h3>
-    ${hbars([{ name: '結婚式', value: c.wedding.cost, budget: c.wedding.budget }, { name: '新婚旅行', value: c.trip.cost, budget: c.trip.budget }, { name: '合計', value: c.totalCost, budget: c.totalBudget }])}
+  <div class="report-card"><h3>予想額</h3>
+    ${hbars([{ name: '結婚式', value: c.wedding.cost }, { name: '新婚旅行', value: c.trip.cost }, { name: '合計', value: c.totalCost }])}
     <div class="legend"><span>支払い済み ${yen(c.totalPaid)}（総費用の${c.totalCost ? Math.round((c.totalPaid / c.totalCost) * 100) : 0}%）</span></div></div>
   <div class="report-card"><h3>結婚式の費用内訳</h3>${hbars(byCat(c.wItems))}</div>
   <div class="report-card"><h3>新婚旅行の費用内訳</h3>${hbars(byCat(c.tItems))}</div>
@@ -163,7 +163,7 @@ function settingsHTML() {
   const row = (act, t, sub) => `<button class="row" data-act="${act}"><div class="row-main"><div class="row-title">${t}</div>${sub ? `<div class="row-sub">${sub}</div>` : ''}</div><span class="muted">›</span></button>`;
   return `
   <div class="group-head"><span>基本</span></div><div class="list">
-    ${row('edit-budgets', '予算と基本情報', `結婚式 ${yen(s.weddingBudget)}・旅行 ${yen(s.tripBudget)}・挙式 ${fmtDate(s.weddingDate, { year: true })}`)}
+    ${row('edit-budgets', '基本情報', `挙式 ${fmtDate(s.weddingDate, { year: true })}${s.venue ? '・' + esc(s.venue) : ''}`)}
     ${row('edit-trip', '旅行情報', `${esc(db.trip.destination || '')} ${fmtDate(db.trip.depart)}〜${fmtDate(db.trip.ret)}`)}
     ${row('edit-rate-list', '為替レート', db.rateRecords.map((r) => `1${r.id}=${r.rate ?? '未登録'}円`).join('・') || '未登録')}
   </div>
@@ -182,7 +182,7 @@ function settingsHTML() {
     ${row('edit-ai', 'Claude APIキー', A.prefs.aiKey ? '登録済み（この端末だけに保存）' : '未登録（なくても計算による回答は使えます）')}
   </div>
   <div class="group-head"><span>その他</span></div><div class="list">
-    ${row('clear-data', 'データを消す', '予算・貯金・入金予定・仮登録などを選んで消します（直前に自動バックアップ）')}
+    ${row('clear-data', 'データを消す', '貯金・入金予定・仮登録などを選んで消します（直前に自動バックアップ）')}
   </div>
   <p class="hint muted tiny" style="margin-top:12px">データはこの端末に保存され、共有中はふたりの端末に同期されます。保存の種類：端末内・自動バックアップ・JSON書き出し。バージョン ${APP_VERSION}</p>`;
 }
@@ -294,9 +294,9 @@ export function printReport() {
   const r = (k, v) => `<tr><td>${k}</td><td class="n">${v}</td></tr>`;
   $('#print-root').innerHTML = `<h1>結婚式・新婚旅行 資金レポート</h1><p>${fmtDate(c.today, { year: true })} 時点／挙式 ${fmtDate(db.settings.weddingDate, { year: true })}（${esc(db.settings.venue || '')}）／${esc(db.trip.destination || '')} ${fmtDate(db.trip.depart)}〜${fmtDate(db.trip.ret)}</p>
   <p>最終自己負担見込み <span class="big">${yen(c.finalBurden)}</span>　必要追加資金 <b>${yen(Math.max(0, c.needAdditional))}</b></p>
-  <h2>概要</h2><table>${r('結婚式の予算', yen(c.wedding.budget))}${r('新婚旅行の予算', yen(c.trip.budget))}${r('総予算', yen(c.totalBudget))}${r('総費用（見込み）', yen(c.totalCost))}${r('支払い済み', yen(c.totalPaid))}${r('今後の支払い', yen(c.totalUnpaid))}${r('予算残額', yen(c.budgetLeft))}${r('使える現金', yen(c.cash))}${r('投資資産（換金が必要）', yen(c.invest))}${r('入金予定（確定）', yen(c.firmIncome))}${r('入金予定（見込み）', yen(c.tentativeIncome))}${r('ご祝儀見込み', yen(c.gifts.forecast))}${r('うち受取済み', yen(c.gifts.received))}${r('親の援助・補助金', yen(c.support))}</table>
+  <h2>概要</h2><table>${r('結婚式の予想額', yen(c.wedding.cost))}${r('新婚旅行の予想額', yen(c.trip.cost))}${r('総費用（見込み）', yen(c.totalCost))}${r('支払い済み', yen(c.totalPaid))}${r('今後の支払い', yen(c.totalUnpaid))}${r('使える現金', yen(c.cash))}${r('投資資産（換金が必要）', yen(c.invest))}${r('入金予定（確定）', yen(c.firmIncome))}${r('入金予定（見込み）', yen(c.tentativeIncome))}${r('ご祝儀見込み', yen(c.gifts.forecast))}${r('うち受取済み', yen(c.gifts.received))}${r('親の援助・補助金', yen(c.support))}</table>
   <h2>結婚式の費用</h2><table><tr><th>項目</th><th class="n">当初</th><th class="n">見込み</th><th class="n">支払い済み</th><th class="n">未払い</th><th>期限</th></tr>${c.wItems.map(({ it, c: x }) => `<tr><td>${esc(it.cat)}｜${esc(it.name)}</td><td class="n">${yen(x.initial)}</td><td class="n">${yen(x.cost)}</td><td class="n">${yen(x.paid)}</td><td class="n">${yen(x.unpaid)}</td><td>${fmtDate(it.due)}</td></tr>`).join('')}</table>
-  <h2>新婚旅行の費用</h2><table><tr><th>項目</th><th class="n">予算</th><th class="n">見込み</th><th class="n">支払い済み</th><th class="n">未払い</th></tr>${c.tItems.map(({ it, c: x }) => `<tr><td>${esc(it.cat)}｜${esc(it.name)}</td><td class="n">${yen(x.budget)}</td><td class="n">${yen(x.cost)}</td><td class="n">${yen(x.paid)}</td><td class="n">${yen(x.unpaid)}</td></tr>`).join('')}</table>
+  <h2>新婚旅行の費用</h2><table><tr><th>項目</th><th class="n">予想額</th><th class="n">見込み</th><th class="n">支払い済み</th><th class="n">未払い</th></tr>${c.tItems.map(({ it, c: x }) => `<tr><td>${esc(it.cat)}｜${esc(it.name)}</td><td class="n">${yen(x.budget)}</td><td class="n">${yen(x.cost)}</td><td class="n">${yen(x.paid)}</td><td class="n">${yen(x.unpaid)}</td></tr>`).join('')}</table>
   <h2>未払いの支払いスケジュール</h2><table><tr><th>期限</th><th>内容</th><th class="n">金額</th></tr>${c.schedule.filter((x) => x.status !== 'paid').map((x) => `<tr><td>${x.date ? fmtDate(x.date, { year: true }) : '未設定'}</td><td>${esc(x.title)}</td><td class="n">${yen(x.jpy)}</td></tr>`).join('')}</table>
   <h2>資金</h2><table>${c.accounts.map((x) => r(`${esc(x.a.name)}（${x.a.kind === 'invest' ? '投資' : '現金'}）`, yen(x.balance))).join('')}</table>`;
   closeSheet();
@@ -304,7 +304,7 @@ export function printReport() {
 }
 
 // ---------- データを消す ----------
-// 予算・貯金（口座）・入金予定・仮登録などを選んで消す。消す前に自動バックアップを取る
+// 貯金（口座）・入金予定・仮登録などを選んで消す。消す前に自動バックアップを取る
 export function openClearData() {
   const s = A.store;
   const set = s.get('settings', 'main') || {};
@@ -315,7 +315,6 @@ export function openClearData() {
   const accSum = accs.reduce((a, x) => a + (Number(x.opening) || 0), 0);
   const incSum = incomes.reduce((a, x) => a + (Number(x.status === 'received' ? x.actAmount : x.expAmount) || 0), 0);
   const opts = [
-    { k: 'budget', label: '予算', hint: `結婚式 ${yen(Number(set.weddingBudget) || 0)}・旅行 ${yen(Number(set.tripBudget) || 0)} を0円にします` },
     { k: 'savings', label: '貯金・口座', hint: `口座 ${accs.length}件（登録時の残高 合計 ${yen(accSum)}）と資金移動を消します。「手元現金・ご祝儀」は残高0円で残します` },
     { k: 'incomes', label: '入金予定', hint: `親からの援助・ボーナスなど ${incomes.length}件（${yen(incSum)}）を消します` },
     { k: 'seed', label: '仮登録の費用と支払い', hint: seedItems.length || seedPays.length ? `${seedItems.map((x) => esc(x.name)).join('・')}${seedPays.length ? `、仮の支払い ${seedPays.length}件` : ''}` : '残っていません' },

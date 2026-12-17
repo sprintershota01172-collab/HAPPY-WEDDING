@@ -26,6 +26,7 @@ export function renderGuests(ctx) {
   </div>
   <div class="summary-note" style="margin-top:6px"><span>${Object.entries(RELS).map(([k, l]) => g.byRel[k] ? `${l} ${yen(g.byRel[k].forecast)}` : '').filter(Boolean).join('　') || '属性別の合計は、ゲストを登録すると表示されます'}</span></div></div>
   <div class="btn-row g-add"><button class="btn" data-act="add-received-gift">＋ 受け取ったご祝儀</button><button class="btn ghost" data-act="add-guest">＋ ゲスト（予想）</button></div>
+  <div class="btn-row g-add" style="margin-top:6px"><button class="btn ghost" data-act="add-gift-group">＋ 人数と金額でまとめて登録（例 友人 3万円 × 5名）</button></div>
   <div class="filter" role="group" aria-label="絞り込み" style="margin-top:8px">${GUEST_FILTERS.map(([k, l]) => `<button data-act="gfilter" data-v="${k}" aria-pressed="${f === k}">${l}</button>`).join('')}</div>`;
 
   if (!db.guests.length) {

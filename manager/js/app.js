@@ -197,6 +197,7 @@ const ACT = {
   'receive-mode': () => F.receiveMode(),
   'bulk-guests': () => F.bulkGuests(),
   'add-received-gift': () => F.addReceivedGift(),
+  'add-gift-group': () => F.addGiftGroup(),
   // 資金
   'add-account': () => F.editAccount(null),
   'edit-account': (d) => F.editAccount(d.id),

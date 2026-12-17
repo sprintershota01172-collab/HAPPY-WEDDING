@@ -61,12 +61,11 @@
       applied = kb;
     };
     const isField = (el) => !!el && el.matches?.('input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=button]), textarea, select');
-    // 欄を押した瞬間に、キーボードの分の余白を足し、欄が隠れる位置なら先に1回だけ上へ動かす。
-    // こうすると Safari が画面全体をずらさず、キーボードが出たあとにも動かない
+    // 欄を押した瞬間は、キーボードの分の余白を下に足すだけ（見えている中身は動かさない）。
+    // 欄を見える位置へ動かすのは Safari に任せる（こちらでも動かすと、2回動いて上下にぶれる）
     document.addEventListener('focusin', (e) => {
       if (!isField(e.target) || vv.scale > 1.01) return;
       if (!applied) set(guess());
-      reveal(e.target, applied);
       // キーボードが出なかったとき（外付けキーボードなど）は、足した余白を戻す
       const at = Date.now();
       clearTimeout(check); check = setTimeout(() => { if (lastResize < at) settle(); }, 900);
@@ -85,7 +84,7 @@
       try { localStorage.setItem(KEY, String(kb)); } catch { /* 保存できなくても動く */ }
       // 予想と大きく違ったときだけ直す（予測変換バーの出入りくらいでは動かさない）
       if (!applied || Math.abs(kb - applied) >= 60) set(kb);
-      // それでも欄が隠れているときだけ動かす
+      // Safari が動かしたあとも欄が隠れているときだけ、隠れている分だけ動かす
       reveal(document.activeElement, applied);
     }
     const update = () => { lastResize = Date.now(); clearTimeout(timer); timer = setTimeout(settle, 150); };
@@ -93,7 +92,7 @@
     vv.addEventListener('scroll', update);
   }
 
-  // 入力中の欄が、キーボード（予想を含む）や上の見出しに隠れるときだけ、スクロールして見える範囲の上寄りに出す
+  // 入力中の欄が、キーボードや上の見出しに隠れているときだけ、隠れている分だけスクロールする
   function reveal(el = document.activeElement, kb) {
     if (!el || !el.matches?.('input, textarea, select')) return;
     let sc = el.parentElement;
@@ -101,11 +100,15 @@
     if (!sc) return;
     if (kb === undefined) kb = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--kb')) || 0;
     const box = sc.getBoundingClientRect();
-    const visBottom = Math.min(box.bottom, window.innerHeight - kb) - 12;
-    const visTop = box.top + 44;  // 上に固定された見出しの分
+    // 実際に見えている範囲（Safari が画面全体をずらしている分も含めて判断する）
+    const vv = window.visualViewport;
+    const viewTop = vv ? vv.offsetTop : 0;
+    const viewBottom = vv ? vv.offsetTop + vv.height : window.innerHeight - kb;
+    const visBottom = Math.min(box.bottom, viewBottom) - 12;
+    const visTop = Math.max(box.top + 44, viewTop + 8);  // 上に固定された見出しの分
     const r = el.getBoundingClientRect();
     if (r.top >= visTop && r.bottom <= visBottom) return;
-    sc.scrollTop += r.top - (visTop + Math.max(0, (visBottom - visTop - r.height) * 0.3));
+    sc.scrollTop += r.bottom > visBottom ? r.bottom - visBottom : r.top - visTop;
   }
 
   function sheet(target, { scrim, app, onClose } = {}) {

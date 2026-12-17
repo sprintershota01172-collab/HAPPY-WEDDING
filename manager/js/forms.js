@@ -648,6 +648,58 @@ export function editGuest(id) {
     },
   });
 }
+// ---------- ご祝儀をまとめて登録（例 友人 30,000円 × 5名） ----------
+const GG_FIELDS = () => [
+  { k: 'side', t: 'chips', label: '新郎側・新婦側', opts: opts(SIDES) },
+  { k: 'rel', t: 'chips', label: '関係', opts: opts(RELS) },
+  { k: 'per', t: 'amount', label: '1人あたりの金額', req: true, pos: true },
+  { k: 'count', t: 'number', label: '人数', req: true, min: 1 },
+  { k: 'received', t: 'toggle', label: 'もう受け取った', full: true, hint: 'オフなら予想額として登録します' },
+  { k: 'recvDate', t: 'date', label: '受取日', show: 'received=true' },
+  { k: 'accountId', t: 'select', label: '預け先', show: 'received=true', full: true, opts: accountOpts({ withNone: false }) },
+  { k: 'name', t: 'text', label: '名前（空なら「友人（新郎側）」のように自動）', full: true, more: true },
+];
+export function addGiftGroup() {
+  const last = A.prefs.lastGuest || {};
+  const v0 = { side: last.side || 'groom', rel: last.rel || 'friend', per: 30000, count: null, received: false, recvDate: A.ctx().db.settings.weddingDate || todayISO(), accountId: handAccount() };
+  const total = (root) => {
+    const per = parseAmount(root.querySelector('[data-k="per"]').value) || 0;
+    const n = parseAmount(root.querySelector('[data-k="count"]').value) || 0;
+    root.querySelector('#gg-total').innerHTML = per && n ? `${yen(per)} × ${n}名 = <b>${yen(per * n)}</b>` : '金額と人数を入れると合計が出ます';
+  };
+  openSheet({
+    title: 'ご祝儀をまとめて登録',
+    html: `<p class="note" style="margin:0 0 12px">同じ関係・同じ金額の方を、人数でまとめて1件にします（例 友人 30,000円 × 5名）。</p>`
+      + fieldsHTML(GG_FIELDS(), v0)
+      + `<div class="keypad" style="margin-top:8px">${[10000, 20000, 30000, 50000, 70000, 100000].map((n) => `<button type="button" data-per="${n}">${n / 10000}万</button>`).join('')}</div>`
+      + '<div class="calc-line" style="margin-top:12px"><span>合計</span><span id="gg-total"></span></div>',
+    focus: '[data-k="count"]', saveLabel: '登録',
+    onMount: (root) => {
+      root.querySelectorAll('[data-per]').forEach((b) => b.addEventListener('click', () => { root.querySelector('[data-k="per"]').value = Number(b.dataset.per).toLocaleString('ja-JP'); total(root); }));
+      root.addEventListener('input', () => total(root)); total(root);
+    },
+    onSave: (root) => {
+      const r = validate(root, GG_FIELDS(), (v) => {
+        const e = {};
+        if (v.count != null && (!Number.isInteger(v.count) || v.count > 999)) e.count = '1〜999の整数で入力してください';
+        if (v.received && !v.accountId) e.accountId = '預け先を選んでください';
+        return e;
+      });
+      if (!r.ok) return false;
+      const v = r.v;
+      const sum = v.per * v.count;
+      const name = v.name || `${RELS[v.rel] || 'ゲスト'}（${SIDES[v.side] || ''}）`; // 人数は一覧で（5名）と出る
+      S().put('guests', {
+        id: newId(), name, side: v.side, rel: v.rel, count: v.count, expected: sum, rsvp: v.received ? 'yes' : 'pending', invite: v.received ? 'sent' : 'none',
+        received: !!v.received, actual: v.received ? sum : null, recvDate: v.received ? v.recvDate || todayISO() : '', accountId: v.received ? v.accountId : '',
+        memo: `1人 ${yen(v.per)} × ${v.count}名`,
+      }, { label: 'ご祝儀' });
+      A.prefs.lastGuest = { ...(A.prefs.lastGuest || {}), side: v.side, rel: v.rel }; A.savePrefs();
+      toast(`${name}${v.count}名（${yen(sum)}）を登録しました`);
+      return true;
+    },
+  });
+}
 export function deleteGuest(id) { deleteWithUndo('ゲスト', [['guests', id]]); }
 
 const PRESETS = [10000, 20000, 30000, 50000, 70000, 100000, 150000, 200000];

@@ -60,10 +60,10 @@ const heroText = (page) => page.evaluate(() => document.querySelector('.hero')?.
   const c1 = await C(A);
   ok(c1.wcost === c0.wcost + 350000, `結婚式費用 ${c0.wcost} → ${c1.wcost}（+350,000）`);
   ok(c1.totalCost === c0.totalCost + 350000 && c1.finalBurden === c0.finalBurden + 350000, `総費用と最終自己負担も+350,000（${c1.finalBurden}）`);
-  ok((await A.locator('.row-title', { hasText: '会場装花' }).count()) === 1, '一覧に項目が表示される');
+  ok((await A.locator('.wt-name', { hasText: '会場装花' }).count()) === 1, '一覧に項目が表示される');
 
   console.log('テスト2・5 支払いを記録・金額変更 → 未払いと貯蓄残高');
-  await A.locator('.row', { hasText: '会場装花' }).click(); await A.waitForTimeout(400);
+  await A.locator('[data-act=edit-witem]', { hasText: '会場装花' }).click(); await A.waitForTimeout(400);
   await A.click('#sheet-body [data-act=item-pay][data-mode=paid]'); await A.waitForTimeout(400);
   await fill(A, 'amount', '120,000'); await A.selectOption('#sheet-body select[data-k="accountId"]', 'seed-a-groom'); await save(A);
   let c2 = await C(A);
@@ -73,7 +73,7 @@ const heroText = (page) => page.evaluate(() => document.querySelector('.hero')?.
   // 支払い額を変更
   if (await A.locator('#sheet').evaluate((e) => e.classList.contains('open') || e.getAttribute('aria-hidden') === 'false').catch(() => false)) {}
   const opened = await A.locator('#sheet-body .row', { hasText: '支払い' }).count();
-  if (!opened) { await tab(A, 'wedding'); await A.locator('.row', { hasText: '会場装花' }).click(); await A.waitForTimeout(400); }
+  if (!opened) { await tab(A, 'wedding'); await A.locator('[data-act=edit-witem]', { hasText: '会場装花' }).click(); await A.waitForTimeout(400); }
   await A.locator('#sheet-body [data-act=edit-payment]').first().click(); await A.waitForTimeout(400);
   await fill(A, 'amount', '150000'); await save(A);
   const c2b = await C(A);
@@ -113,7 +113,7 @@ const heroText = (page) => page.evaluate(() => document.querySelector('.hero')?.
   ok(c4c.tcost - c4.tcost === 384000 && pay2.jpy === 30075, `レート160に変更 → 未払いの予約は 384,000、支払い済みの現地支出は ${pay2.jpy} のまま`);
 
   console.log('手入力 見積もり・支払い済み額を項目の画面で直接変える');
-  await tab(A, 'wedding'); await A.locator('.row', { hasText: '会場装花' }).first().click(); await A.waitForTimeout(400);
+  await tab(A, 'wedding'); await A.locator('[data-act=edit-witem]', { hasText: '会場装花' }).first().click(); await A.waitForTimeout(400);
   const live0 = await A.textContent('#sheet-body .live-calc');
   await fill(A, 'final', '420,000'); await fill(A, 'paidTotal', '200000'); await A.waitForTimeout(100);
   const live1 = (await A.textContent('#sheet-body .live-calc')).replace(/\s+/g, '');
@@ -125,14 +125,14 @@ const heroText = (page) => page.evaluate(() => document.querySelector('.hero')?.
   ok(paidNow === 200000 && m1.totalPaid === m0.totalPaid + 50000, `支払い済み額 150,000 → 200,000（差額50,000を記録として追加）`);
   ok(m1.wcost === m0.wcost + 70000, `最終確定金額 420,000（見積もり350,000）が見込みに反映（結婚式費用 +${m1.wcost - m0.wcost}）`);
   ok(m1.acc['seed-a-groom'] === m0.acc['seed-a-groom'], '手入力の差額は口座残高を勝手に減らさない');
-  await A.locator('.row', { hasText: '会場装花' }).first().click(); await A.waitForTimeout(400);
+  await A.locator('[data-act=edit-witem]', { hasText: '会場装花' }).first().click(); await A.waitForTimeout(400);
   await fill(A, 'paidTotal', '100000'); await save(A);
   const m2 = await C(A);
   const paid2 = await A.evaluate((id) => window.__hwm.store.list('payments').filter((p) => p.itemId === id && p.status === 'paid').reduce((a, p) => a + p.amount, 0), iid);
   ok(paid2 === 100000 && m2.acc['seed-a-groom'] === 520000, `支払い済み額を100,000に減らす → 記録を減らし、新郎の貯蓄も ${m2.acc['seed-a-groom']} に戻る`);
   for (let i = 0; i < 2 && await A.locator('#sheet-cancel').isVisible(); i++) await close(A);
   // 以降のテストのため元に戻す
-  await A.locator('.row', { hasText: '会場装花' }).first().click(); await A.waitForTimeout(400);
+  await A.locator('[data-act=edit-witem]', { hasText: '会場装花' }).first().click(); await A.waitForTimeout(400);
   await fill(A, 'final', ''); await fill(A, 'paidTotal', '150000'); await save(A);
 
   console.log('テスト6 保存後に再読み込み');

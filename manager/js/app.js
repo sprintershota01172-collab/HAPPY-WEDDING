@@ -6,7 +6,7 @@ import { SyncEngine } from './sync.js';
 import { firestoreBackend, isRoomCode } from './firebase.js';
 import { initSheet, openSheet, closeSheet, refreshSheet, sheetOpen, toast, $, $$, fieldsHTML, esc } from './ui.js';
 import { renderHome } from './views/home.js';
-import { renderWedding } from './views/wedding.js';
+import { renderWedding, initWeddingTable } from './views/wedding.js';
 import { renderGuests } from './views/guests.js';
 import { renderTrip } from './views/trip.js';
 import { renderFunds } from './views/funds.js';
@@ -17,7 +17,6 @@ import { isEstimate, planEstimate, applyEstimate } from './estimate.js';
 import { newId } from './store.js';
 import { yen } from './money.js';
 import { APP_VERSION } from './version.js';
-import { initLineTable, openLineTable } from './linetable.js';
 
 const PREFS_KEY = 'hwm_prefs_v1';
 const SYNC_KEY = 'hwm_sync_v1';
@@ -94,7 +93,7 @@ async function uploadFile(id, p) {
 async function downloadFile(id) { return app.backend?.readFile ? app.backend.readFile(id) : null; }
 
 const app = { store, ctx, ui, prefs, savePrefs, sync, uploadFile, downloadFile, backend: null, render: () => render() };
-F.initForms(app); SH.initSheets(app); initLineTable(app);
+F.initForms(app); SH.initSheets(app); initWeddingTable(app);
 
 // ---------- 描画 ----------
 const TITLES = { home: 'ホーム', wedding: '結婚式', guests: 'ご祝儀', trip: '新婚旅行', funds: '資金' };
@@ -102,10 +101,15 @@ const FAB = { home: '記録', wedding: '費用', guests: 'ゲスト', trip: '支
 const VIEWS = { home: renderHome, wedding: renderWedding, guests: renderGuests, trip: renderTrip, funds: renderFunds };
 const scrollPos = {};
 let rendering = false;
+// 一覧で単価・数量を入力している間は画面を作り直さない（キーボードが閉じないように）。欄を離れたら描画する
+let renderPending = false;
+const editingInline = () => !!document.activeElement?.closest?.('#main [data-inline]');
 function render() {
+  if (editingInline()) { renderPending = true; return; }
   if (rendering) return; rendering = true;
   requestAnimationFrame(() => {
     rendering = false; cache = null;
+    if (editingInline()) { renderPending = true; return; } // 次の欄に移った直後も作り直さない
     const main = $('#main');
     main.innerHTML = VIEWS[ui.tab](ctx());
     $('#top-title').textContent = TITLES[ui.tab];
@@ -117,6 +121,7 @@ function render() {
   });
 }
 store.onChange(() => { cache = null; render(); });
+$('#main').addEventListener('focusout', () => setTimeout(() => { if (renderPending && !editingInline()) { renderPending = false; render(); } }, 0));
 $('#main').addEventListener('scroll', (e) => { scrollPos[ui.tab] = e.target.scrollTop; }, { passive: true });
 
 function go(tab) {
@@ -144,7 +149,6 @@ const ACT = {
   // 結婚式
   'add-witem': () => F.editWeddingItem(null),
   'edit-witem': (d) => F.editWeddingItem(d.id),
-  'line-table': () => openLineTable(),
   'delete-witem': (d) => F.deleteWeddingItem(d.id),
   'item-pay': (d) => F.itemPay(d.id, d.mode),
   'split-item': (d) => F.splitItem(d.col, d.id),

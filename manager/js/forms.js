@@ -4,7 +4,7 @@ import { yen, fmtCur, toJPY, CURRENCIES, parseAmount } from './money.js';
 import { WEDDING_CATS, TRIP_CATS, TRIP_BOOKING_CATS, OWNERS, SIDES, RELS, RSVP, INVITE, INCOME_TYPES, METHODS, TRIP_STATUS, todayISO, fmtDate, tripDaysSeed, isISODate } from './model.js';
 import { weddingItemCalc, tripItemCalc, paymentJPY } from './calc.js';
 import { newId } from './store.js';
-import { lineAmount, linesSum, hasLines, parseSigned, parseQty, autoAmounts } from './lines.js';
+import { linesSum, hasLines, autoAmounts } from './lines.js';
 import { prepareFile, putBlob, getBlob, delBlob, blobToDataURL, dataURLToBlob } from './files.js';
 
 let A = null;
@@ -179,58 +179,35 @@ function bindLiveCalc(root, costOf) {
 }
 const fs = (title, html, extra = '') => `<section class="fs"><h3 class="fs-h"><span>${title}</span>${extra}</h3>${html}</section>`;
 
-// ---------- 見積もりの明細（品名・単価・数量） ----------
+// ---------- 見積もりの明細の行（追加・削除・名前）。単価と数量は結婚式タブの一覧で入力する ----------
 function lineHTML(l = {}) {
-  const u = has(l.u) && l.u !== 0 ? (l.u < 0 ? '-' : '') + Math.abs(l.u).toLocaleString('ja-JP') : (l.u === 0 && l.n ? '0' : '');
-  const q = has(l.q) ? String(l.q) : '1';
-  return `<div class="line" data-line>
-    <div class="line-top"><input class="ln-n" value="${esc(l.n || '')}" placeholder="品名" maxlength="80" aria-label="品名" enterkeyhint="next" autocomplete="off"><button type="button" class="line-del" data-line-del aria-label="この明細を削除"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
-    <div class="line-calc">
-      <label><span>単価</span><input class="ln-u" inputmode="decimal" value="${esc(u)}" placeholder="0" aria-label="単価（値引きは -）" autocomplete="off"></label>
-      <span class="x">×</span>
-      <label class="q"><span>数量</span><input class="ln-q" inputmode="numeric" value="${esc(q)}" aria-label="数量" autocomplete="off"></label>
-      <span class="x">=</span>
-      <b class="ln-a">¥0</b>
-      <label class="ln-s" title="サービス料の対象"><input type="checkbox" class="ln-svc"${l.svc === false ? '' : ' checked'}><span>サ</span></label>
-    </div>
-    <input class="ln-note" value="${esc(l.note || '')}" placeholder="摘要（任意）" maxlength="120" aria-label="摘要" autocomplete="off">
+  return `<div class="line" data-line data-u="${Number(l.u) || 0}" data-q="${has(l.q) ? Number(l.q) : 1}" data-note="${esc(l.note || '')}">
+    <input class="ln-n" value="${esc(l.n || '')}" placeholder="内容" maxlength="80" aria-label="内容" enterkeyhint="done" autocomplete="off">
+    <label class="ln-s" title="サービス料の対象"><input type="checkbox" class="ln-svc"${l.svc === false ? '' : ' checked'}><span>サ</span></label>
+    <button type="button" class="line-del" data-line-del aria-label="この行を削除"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   </div>`;
 }
 function linesBlock(lines) {
-  return `<p class="hint muted tiny" style="margin:0 0 8px">見積書の行をそのまま入力できます。値引きは単価を「-110000」のようにマイナスで。「サ」はサービス料の対象です。</p>
+  return `<p class="hint muted tiny" style="margin:0 0 8px">単価と数量は、結婚式タブの一覧で入力します。ここでは行の追加・削除・名前の変更ができます。「サ」はサービス料の対象です。</p>
     <div class="lines" data-lines>${(lines || []).map(lineHTML).join('')}</div>
-    <div class="lines-foot"><button type="button" class="btn ghost" data-line-add>＋ 明細を追加</button><span>明細の合計 <b class="lines-sum">¥0</b></span></div>`;
+    <button type="button" class="btn ghost lines-add" data-line-add>＋ 行を追加</button>`;
 }
-// 画面の明細を読む。エラーがあれば { error }
 function readLines(root) {
   const out = [];
   for (const el of root.querySelectorAll('[data-line]')) {
     const n = el.querySelector('.ln-n').value.trim();
-    const u = parseSigned(el.querySelector('.ln-u').value);
-    const q = parseQty(el.querySelector('.ln-q').value);
-    const note = el.querySelector('.ln-note').value.trim();
-    if (u === null || q === null) return { error: `明細「${n || '名前なし'}」の${u === null ? '単価' : '数量'}を数字で入力してください`, el };
-    if (!n && !u && !note) continue;
-    if (!n) return { error: '明細の品名を入力してください', el };
-    out.push({ n, u, q, note, svc: el.querySelector('.ln-svc').checked });
+    if (!n) continue;
+    out.push({ n, u: Number(el.dataset.u) || 0, q: Number(el.dataset.q) || 0, note: el.dataset.note || '', svc: el.querySelector('.ln-svc').checked });
   }
   return { lines: out };
 }
 function bindLines(root, onChange) {
   const box = root.querySelector('[data-lines]');
   if (!box) return;
+  // 明細の行があるときは、見積もり額は行の合計で決まるので金額の欄を隠す
   const upd = () => {
-    let total = 0;
-    for (const el of box.querySelectorAll('[data-line]')) {
-      const u = parseSigned(el.querySelector('.ln-u').value); const q = parseQty(el.querySelector('.ln-q').value);
-      const a = u === null || q === null ? null : lineAmount({ u, q });
-      el.querySelector('.ln-a').textContent = a === null ? '—' : yen(a);
-      el.querySelector('.ln-a').classList.toggle('neg', a < 0);
-      total += a || 0;
-    }
-    root.querySelector('.lines-sum').textContent = yen(total);
-    const latest = root.querySelector('[data-k="latest"]')?.closest('.field');
-    if (latest) latest.hidden = box.children.length > 0;
+    const any = box.children.length > 0;
+    for (const k of ['initial', 'latest']) { const f = root.querySelector(`[data-k="${k}"]`)?.closest('.field'); if (f) f.hidden = any; }
     onChange();
   };
   root.addEventListener('click', (e) => {
@@ -241,14 +218,12 @@ function bindLines(root, onChange) {
       e.target.closest('[data-line]').remove(); upd();
     }
   });
-  box.addEventListener('input', upd); box.addEventListener('change', upd);
   upd();
 }
 function linesTotalOnScreen(root) {
   const box = root.querySelector('[data-lines]');
   if (!box || !box.children.length) return null;
-  const r = readLines(root);
-  return r.error ? null : linesSum(r.lines);
+  return linesSum(readLines(root).lines);
 }
 
 export function editWeddingItem(id, preset = {}) {
@@ -309,6 +284,11 @@ function saveWeddingItem(root, id) {
     v.auto = { ...auto, rate: Number(autoRate) };
     delete v.initial; delete v.latest;
   } else if (lines && lines.length) {
+    // 明細がなかった項目に行を足したときは、今の見積もり額を最初の行の単価にする（見積もりが0円にならないように）
+    if (!(cur && hasLines(cur)) && lines.every((l) => !l.u)) {
+      const est = cur ? (has(cur.latest) ? cur.latest : cur.initial) : v.initial;
+      if (est) lines[0] = { ...lines[0], u: Number(est), q: 1 };
+    }
     // 明細があるときは、明細の合計が見積もり額（初めてなら当初見積もりにも入れる）
     const sumL = linesSum(lines);
     v.lines = lines;

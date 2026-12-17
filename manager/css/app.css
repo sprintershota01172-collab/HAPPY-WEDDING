@@ -351,54 +351,37 @@ details.more[open] > summary { margin-bottom: var(--s2); }
 @media (prefers-reduced-motion: reduce) { * { transition-duration: 1ms !important; } }
 
 /* 見積もりの明細 */
-.lines { display: flex; flex-direction: column; gap: 8px; }
-.line { border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; background: var(--card); display: flex; flex-direction: column; gap: 6px; }
-.line input { border: 1px solid var(--border); border-radius: 8px; height: 40px; padding: 0 10px; font-size: 16px; background: var(--card); color: var(--text); min-width: 0; width: 100%; -webkit-appearance: none; appearance: none; }
-.line-top { display: flex; gap: 6px; align-items: center; }
-.line-top .ln-n { font-weight: 600; }
+.lines { display: flex; flex-direction: column; gap: 6px; }
+.line { display: flex; align-items: center; gap: 6px; }
+.line .ln-n { flex: 1; min-width: 0; border: 1px solid var(--border); border-radius: 8px; height: 40px; padding: 0 10px; font-size: 16px; background: var(--card); color: var(--text); -webkit-appearance: none; appearance: none; }
+.line .ln-s { display: flex; align-items: center; gap: 2px; height: 40px; flex: none; }
+.line .ln-s input { width: 18px; height: 18px; accent-color: var(--accent); }
+.line .ln-s span { font-size: var(--fs-sub); color: var(--text-2); font-weight: 600; }
 .line-del { width: 36px; height: 40px; flex: none; display: grid; place-items: center; color: var(--text-3); border-radius: 8px; }
 .line-del svg { width: 18px; height: 18px; }
-.line-calc { display: grid; grid-template-columns: minmax(0, 1.5fr) auto minmax(0, .8fr) auto minmax(0, 1.4fr) auto; gap: 4px; align-items: end; }
-.line-calc label { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.line-calc label > span { font-size: var(--fs-min); color: var(--text-2); font-weight: 600; }
-.line-calc .ln-u, .line-calc .ln-q { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; padding: 0 8px; }
-.line-calc .x { color: var(--text-3); font-size: var(--fs-sub); height: 40px; display: flex; align-items: center; }
-.line-calc .ln-a { height: 40px; display: flex; align-items: center; justify-content: flex-end; font-variant-numeric: tabular-nums; font-weight: 700; white-space: nowrap; font-size: var(--fs-sub); overflow: hidden; }
-.line-calc .ln-s { flex-direction: row; align-items: center; justify-content: center; height: 40px; gap: 2px; padding-left: 2px; }
-.line-calc .ln-s input { width: 18px; height: 18px; padding: 0; border-radius: 4px; -webkit-appearance: auto; appearance: auto; accent-color: var(--accent); }
-.line-calc .ln-s span { font-size: var(--fs-sub); color: var(--text-2); font-weight: 600; }
-.line .ln-note { height: 36px; font-size: 14px; color: var(--text-2); }
-.lines-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); margin-top: var(--s2); font-size: var(--fs-sub); color: var(--text-2); }
-.lines-foot .btn { height: 40px; font-size: var(--fs-sub); }
-.lines-foot b { color: var(--text); font-size: var(--fs-body); font-variant-numeric: tabular-nums; }
+.lines-add { margin-top: var(--s2); height: 40px; font-size: var(--fs-sub); }
 
-/* ---------- 明細の一覧（内容・単価・数量・合計） ---------- */
-.lt-card { display: flex; align-items: center; gap: var(--s3); width: 100%; text-align: left; background: var(--accent-soft); border-radius: 14px; padding: var(--s3) var(--s4); margin-bottom: var(--s4); color: var(--accent); }
-.lt-card:active { opacity: .8; }
-.lt-card-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.lt-card-t { font-weight: 700; font-size: var(--fs-body); }
-.lt-card-s { font-size: var(--fs-sub); color: var(--text-2); }
-.lt-card .chev { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; }
-.lt { --lt-cols: minmax(0, 1fr) 88px 44px 76px; }
-.lt-head, .lt-row { display: grid; grid-template-columns: var(--lt-cols); gap: 4px; align-items: center; }
-.lt-head { position: sticky; top: calc(-1 * var(--s3)); z-index: 2; background: var(--page); padding: var(--s2) 0; margin-top: calc(-1 * var(--s2)); font-size: var(--fs-min); font-weight: 700; color: var(--text-2); border-bottom: 1px solid var(--border); }
-.lt-head span:not(:first-child) { text-align: right; }
-.lt-head { padding-left: 9px; padding-right: 9px; }
-.lt-head span:nth-child(2), .lt-head span:nth-child(3) { padding-right: 6px; }
-.lt-group { background: var(--card); border: 1px solid var(--line); border-radius: 12px; margin-top: var(--s3); overflow: hidden; }
-.lt-gh { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s2); padding: 8px; background: var(--surface); font-size: var(--fs-sub); font-weight: 700; color: var(--accent); }
-.lt-gh b { color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.lt-row { padding: 6px 8px; border-top: 1px solid var(--line); min-height: 48px; }
-.lt-n { font-size: var(--fs-sub); line-height: 1.35; overflow-wrap: anywhere; }
-.lt-row input { width: 100%; min-width: 0; height: 38px; border: 1px solid var(--border); border-radius: 8px; padding: 0 5px; text-align: right; font-size: 16px; font-weight: 600; letter-spacing: -.2px; font-variant-numeric: tabular-nums; background: var(--card); color: var(--text); -webkit-appearance: none; appearance: none; }
-.lt-row input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
-.lt-row input:disabled { background: var(--surface); color: var(--text-3); }
-.lt-row input.bad { color: var(--danger); border-color: var(--danger); }
-.lt-a { text-align: right; font-variant-numeric: tabular-nums; font-size: var(--fs-sub); white-space: nowrap; }
-.lt-a.neg { color: var(--paid); }
-.lt-c { text-align: right; padding-right: 8px; color: var(--text-2); font-size: var(--fs-sub); }
-.lt-foot { position: sticky; bottom: calc(-1 * (var(--s5) + env(safe-area-inset-bottom, 0px))); margin: var(--s3) calc(-1 * var(--s4)) calc(-1 * (var(--s5) + env(safe-area-inset-bottom, 0px))); padding: var(--s3) var(--s4) calc(var(--s3) + env(safe-area-inset-bottom, 0px)); background: var(--card); border-top: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: var(--s2); z-index: 2; }
-.lt-foot > div { display: flex; flex-direction: column; }
-.lt-foot > div span { font-size: var(--fs-min); color: var(--text-2); font-weight: 600; }
-.lt-foot > div b { font-size: 20px; font-variant-numeric: tabular-nums; }
-.lt-foot #lt-diff { font-weight: 700; font-variant-numeric: tabular-nums; }
+/* ---------- 結婚式タブ：内容・単価・数量・合計の一覧 ---------- */
+.wt { --wt-cols: minmax(0, 1fr) 88px 44px 76px; }
+.wt-hint { margin: 0 2px var(--s2); }
+.wt-colhead, .wt-row { display: grid; grid-template-columns: var(--wt-cols); gap: 4px; align-items: center; }
+.wt-colhead { position: sticky; top: calc(-1 * var(--s3)); z-index: 3; background: var(--page); padding: calc(6px + var(--s3)) 9px 6px; margin-top: calc(-1 * var(--s3)); font-size: var(--fs-min); font-weight: 700; color: var(--text-2); border-bottom: 1px solid var(--border); }
+.wt-colhead span:not(:first-child) { text-align: right; }
+.wt-colhead span:nth-child(2), .wt-colhead span:nth-child(3) { padding-right: 6px; }
+.wt-item { background: var(--card); border: 1px solid var(--line); border-radius: 12px; margin-top: var(--s3); overflow: hidden; }
+.wt-head { display: flex; align-items: center; gap: var(--s2); width: 100%; text-align: left; padding: 10px 8px 10px 10px; background: var(--surface); color: var(--text); }
+.wt-head:active { background: var(--surface-2); }
+.wt-hm { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.wt-name { font-weight: 700; font-size: var(--fs-body); line-height: 1.3; }
+.wt-meta { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }
+.wt-paid { font-size: var(--fs-min); color: var(--text-2); font-weight: 600; }
+.wt-tot { flex: none; font-size: var(--fs-body); font-variant-numeric: tabular-nums; }
+.wt-head .chev { width: 16px; height: 16px; flex: none; fill: none; stroke: var(--text-3); stroke-width: 2; }
+.wt-row { padding: 6px 8px; border-top: 1px solid var(--line); min-height: 50px; }
+.wt-n { font-size: var(--fs-sub); line-height: 1.35; overflow-wrap: anywhere; }
+.wt-row input { width: 100%; min-width: 0; height: 38px; border: 1px solid var(--border); border-radius: 8px; padding: 0 5px; text-align: right; font-size: 16px; font-weight: 600; letter-spacing: -.2px; font-variant-numeric: tabular-nums; background: var(--card); color: var(--text); -webkit-appearance: none; appearance: none; }
+.wt-row input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+.wt-row input:disabled { background: var(--surface); color: var(--text-3); }
+.wt-row input.bad { color: var(--danger); border-color: var(--danger); }
+.wt-a { text-align: right; font-variant-numeric: tabular-nums; font-size: var(--fs-sub); white-space: nowrap; }
+.wt-a.neg { color: var(--paid); }

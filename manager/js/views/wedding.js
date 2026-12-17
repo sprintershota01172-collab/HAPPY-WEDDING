@@ -1,7 +1,9 @@
 import { esc } from '../ui.js';
 import { yen } from '../money.js';
-import { WEDDING_CATS, fmtDate, daysBetween } from '../model.js';
-import { lineTableCard } from '../linetable.js';
+import { WEDDING_CATS, fmtDate, daysBetween, todayISO } from '../model.js';
+import { compute } from '../calc.js';
+import { withAuto } from '../store.js';
+import { lineAmount, hasLines, linesPatch, parseSigned, parseQty } from '../lines.js';
 
 export function summaryBar(cost, paid, budget) {
   const max = Math.max(cost, budget, 1);
@@ -20,17 +22,27 @@ export function itemCard({ act, id, title, sub = '', status = '', cost, paid, un
   </button>`;
 }
 
-function itemRow(x, today) {
+const has = (v) => v !== null && v !== undefined && v !== '';
+const fmtU = (u) => (u < 0 ? '-' : '') + Math.abs(u).toLocaleString('ja-JP');
+// 明細がない項目は「見積もり × 1」の1行で出す（数字を変えると明細として保存）
+const rowsOf = (it) => (hasLines(it) ? it.lines : [{ n: '見積もり', u: Number(has(it.latest) ? it.latest : it.initial) || 0, q: 1 }]);
+
+// 費用項目1件：見出し（項目名・合計）と、内容・単価・数量・合計の行
+function itemBlock(x, today) {
   const { it, c } = x;
-  const due = it.due && c.unpaid > 0 ? (() => { const d = daysBetween(today, it.due); return d < 0 ? '<span class="chip overdue">期限切れ</span>' : d <= 14 ? `<span class="chip soon">${fmtDate(it.due)}期限</span>` : `<span class="chip">${fmtDate(it.due)}期限</span>`; })() : '';
-  const status = c.unpaid <= 0 && c.cost > 0 ? '<span class="chip paid">支払い完了</span>' : due || (c.paid > 0 ? '<span class="chip unpaid">一部支払い</span>' : '<span class="chip unpaid">未払い</span>');
-  const diff = c.diff ? ` <span class="${c.diff > 0 ? 'neg' : 'pos'}">${c.diff > 0 ? '▲' : '▼'}${yen(Math.abs(c.diff))}</span>` : '';
-  const kind = c.confirmed ? '確定' : it.auto ? `自動計算 ${it.auto.rate}%` : (it.lines && it.lines.length) ? `明細 ${it.lines.length}行${c.diff ? '' : ''}` : it.latest != null && it.latest !== '' ? '最新見積もり' : '当初見積もり';
-  return itemCard({
-    act: 'edit-witem', id: it.id,
-    title: esc(it.name) + (it.unplanned ? ' <span class="chip over">予定外</span>' : ''),
-    sub: esc(kind) + diff, status, cost: c.cost, paid: c.paid, unpaid: c.unpaid, costLabel: c.confirmed ? '確定金額' : '見積もり',
-  });
+  const due = it.due && c.unpaid > 0 ? (() => { const d = daysBetween(today, it.due); return d < 0 ? '<span class="chip overdue">期限切れ</span>' : d <= 14 ? `<span class="chip soon">${fmtDate(it.due)}期限</span>` : ''; })() : '';
+  const status = c.cost > 0 && c.unpaid <= 0 ? '<span class="chip paid">支払い完了</span>' : c.paid > 0 ? `<span class="wt-paid">支払い済み ${yen(c.paid)}</span>` : '';
+  const fixed = has(it.final);
+  const meta = [it.auto ? `<span class="wt-paid">自動計算 ${esc(it.auto.rate)}%</span>` : '', fixed ? '<span class="chip">確定</span>' : '', it.unplanned ? '<span class="chip over">予定外</span>' : '', due, status].filter(Boolean).join('');
+  const head = `<button class="wt-head" data-act="edit-witem" data-id="${it.id}"><span class="wt-hm"><span class="wt-name">${esc(it.name)}</span>${meta ? `<span class="wt-meta">${meta}</span>` : ''}</span><b class="wt-tot" data-itot="${it.id}">${yen(c.cost)}</b><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>`;
+  if (it.auto) return `<section class="wt-item">${head}</section>`;
+  const rows = rowsOf(it).map((l, i) => `<div class="wt-row">
+      <span class="wt-n">${esc(l.n)}</span>
+      <input class="wt-u" data-inline data-i="${i}" inputmode="numeric" value="${fmtU(Number(l.u) || 0)}" aria-label="${esc(l.n)}の単価"${fixed ? ' disabled' : ''}>
+      <input class="wt-q" data-inline data-i="${i}" inputmode="numeric" value="${Number(l.q) || 0}" aria-label="${esc(l.n)}の数量"${fixed ? ' disabled' : ''}>
+      <b class="wt-a${lineAmount(l) < 0 ? ' neg' : ''}">${yen(lineAmount(l))}</b>
+    </div>`).join('');
+  return `<section class="wt-item" data-item="${it.id}">${head}${rows}</section>`;
 }
 
 export function renderWedding(ctx) {
@@ -40,12 +52,12 @@ export function renderWedding(ctx) {
   const head = `
   <div class="panel"><div class="summary">
     <div class="stat"><span class="k">予算</span><span class="v">${yen(w.budget)}</span></div>
-    <div class="stat"><span class="k">見込み</span><span class="v ${w.left < 0 ? 'neg' : ''}">${yen(w.cost)}</span></div>
+    <div class="stat"><span class="k">見込み</span><span class="v ${w.left < 0 ? 'neg' : ''}" data-ws="cost">${yen(w.cost)}</span></div>
     <div class="stat"><span class="k">支払い済み</span><span class="v pos">${yen(w.paid)}</span></div>
-    <div class="stat"><span class="k">未払い</span><span class="v warn">${yen(w.unpaid)}</span></div>
+    <div class="stat"><span class="k">未払い</span><span class="v warn" data-ws="unpaid">${yen(w.unpaid)}</span></div>
   </div>
   ${summaryBar(w.cost, w.paid, w.budget)}
-  <div class="summary-note"><span>${w.left >= 0 ? `予算の残り ${yen(w.left)}` : `<span class="neg">予算超過 ${yen(-w.left)}</span>`}</span><span>${ctx.db.settings.venue ? esc(ctx.db.settings.venue) + '・' : ''}${fmtDate(ctx.db.settings.weddingDate, { year: true })}</span></div></div>
+  <div class="summary-note"><span data-ws="left">${leftText(w.left)}</span><span>${ctx.db.settings.venue ? esc(ctx.db.settings.venue) + '・' : ''}${fmtDate(ctx.db.settings.weddingDate, { year: true })}</span></div></div>
   <div class="toolbar"><div class="seg" role="group" aria-label="表示"><button data-act="wview" data-v="items" aria-pressed="${view === 'items'}">費用項目</button><button data-act="wview" data-v="compare" aria-pressed="${view === 'compare'}">見積もり比較</button></div></div>`;
 
   if (!c.wItems.length) {
@@ -54,12 +66,68 @@ export function renderWedding(ctx) {
 
   if (view === 'compare') return head + compareView(c);
 
-  const groups = WEDDING_CATS.map((cat) => ({ cat, items: c.wItems.filter((x) => x.it.cat === cat) })).filter((g) => g.items.length);
-  const other = c.wItems.filter((x) => !WEDDING_CATS.includes(x.it.cat));
-  if (other.length) groups.push({ cat: 'その他', items: other });
-  return head + lineTableCard(ctx.db) + groups.map((g) => `
-    <div class="group-head"><span>${esc(g.cat)}</span><span class="num">${yen(g.items.reduce((a, x) => a + x.c.cost, 0))}</span></div>
-    <div class="list">${g.items.map((x) => itemRow(x, c.today)).join('')}</div>`).join('');
+  const order = (x) => (x.it.auto ? 999 : WEDDING_CATS.includes(x.it.cat) ? WEDDING_CATS.indexOf(x.it.cat) : 900);
+  const items = c.wItems.slice().sort((a, b) => order(a) - order(b));
+  return head + `<p class="hint muted tiny wt-hint">単価と数量を直接変えられます。項目名を押すと支払いや詳細を入力できます。</p>
+    <div class="wt">
+      <div class="wt-colhead"><span>内容</span><span>単価</span><span>数量</span><span>合計</span></div>
+      ${items.map((x) => itemBlock(x, c.today)).join('')}
+    </div>`;
+}
+
+const leftText = (left) => (left >= 0 ? `予算の残り ${yen(left)}` : `<span class="neg">予算超過 ${yen(-left)}</span>`);
+
+// ---------- 一覧での単価・数量の入力 ----------
+// 入力中はその場で合計を計算して見せ、欄を離れたら保存する
+function readRows(sec) {
+  const out = [];
+  for (const row of sec.querySelectorAll('.wt-row')) {
+    const u = parseSigned(row.querySelector('.wt-u').value);
+    const q = parseQty(row.querySelector('.wt-q').value);
+    if (u === null || q === null) return null;
+    out.push({ u, q });
+  }
+  return out;
+}
+function linesFor(it, rows) {
+  if (hasLines(it)) return it.lines.map((l, i) => ({ ...l, u: rows[i].u, q: rows[i].q }));
+  return [{ n: it.name, u: rows[0].u, q: rows[0].q, note: '', svc: false }];
+}
+export function initWeddingTable(app) {
+  const main = document.querySelector('#main');
+  const live = (sec) => {
+    const rows = readRows(sec);
+    if (!rows) return;
+    const db = app.ctx().db;
+    const id = sec.dataset.item;
+    const wi = withAuto(db.weddingItems.map((it) => (it.id === id ? { ...it, lines: linesFor(it, rows), latest: null } : it)));
+    const c = compute({ ...db, weddingItems: wi }, todayISO());
+    for (const x of c.wItems) { const el = main.querySelector(`[data-itot="${x.it.id}"]`); if (el) el.textContent = yen(x.c.cost); }
+    const w = c.wedding;
+    const set = (k, h) => { const el = main.querySelector(`[data-ws="${k}"]`); if (el) el.innerHTML = h; };
+    set('cost', yen(w.cost)); set('unpaid', yen(w.unpaid)); set('left', leftText(w.left));
+  };
+  main.addEventListener('input', (e) => {
+    const t = e.target; if (!t.matches('.wt-u, .wt-q')) return;
+    const v = t.matches('.wt-u') ? parseSigned(t.value) : parseQty(t.value);
+    t.classList.toggle('bad', v === null);
+    const row = t.closest('.wt-row');
+    const u = parseSigned(row.querySelector('.wt-u').value); const q = parseQty(row.querySelector('.wt-q').value);
+    const a = row.querySelector('.wt-a');
+    if (u !== null && q !== null) { a.textContent = yen(lineAmount({ u, q })); a.classList.toggle('neg', u * q < 0); } else a.textContent = '—';
+    live(t.closest('.wt-item'));
+  });
+  main.addEventListener('change', (e) => {
+    const t = e.target; if (!t.matches('.wt-u, .wt-q')) return;
+    const sec = t.closest('.wt-item'); const rows = readRows(sec);
+    if (!rows) return;
+    if (t.matches('.wt-u')) t.value = fmtU(parseSigned(t.value));
+    const cur = app.store.get('weddingItems', sec.dataset.item);
+    if (!cur) return;
+    const before = rowsOf(cur).map((l) => [Number(l.u) || 0, Number(l.q) || 0]);
+    if (JSON.stringify(before) === JSON.stringify(rows.map((r) => [r.u, r.q]))) return;
+    app.store.transact((tx) => tx.patch('weddingItems', cur.id, linesPatch(cur, linesFor(cur, rows), todayISO())), { label: '単価・数量' });
+  });
 }
 
 function compareView(c) {

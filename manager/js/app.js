@@ -17,7 +17,7 @@ import { isEstimate, planEstimate, applyEstimate } from './estimate.js';
 import { newId } from './store.js';
 import { yen } from './money.js';
 import { APP_VERSION } from './version.js';
-import { installPriceLog, pendingEntry, pendingSummary, commitPriceLog, purgeAutoLogs } from './pricelog.js';
+import { installPriceLog, pendingEntry, pendingSummary, commitPriceLog, purgeAutoLogs, resetPriceBase } from './pricelog.js';
 
 const PREFS_KEY = 'hwm_prefs_v1';
 const SYNC_KEY = 'hwm_sync_v1';
@@ -268,14 +268,14 @@ function openEstimateImport(json) {
   openSheet({
     title: '見積書を取り込む',
     tall: true,
-    html: `<p class="note y" style="margin:0 0 12px">${esc(json.vendor || '')} 見積書 ${esc(json.estimateId)}（${esc(json.issued || '')}）。今のデータは置き換えず、結婚式の費用項目だけを${plan.isUpdate ? '更新します（金額は「最新見積もり」に入り、比較画面に差が出ます）' : '追加します'}。取り込む前に自動でバックアップします。</p>
+    html: `<p class="note y" style="margin:0 0 12px">${esc(json.vendor || '')} 見積書 ${esc(json.estimateId)}（${esc(json.issued || '')}）。今のデータは置き換えず、結婚式の費用項目だけを${plan.isUpdate ? '更新します。<b>見積書の項目の単価・数量・行は、見積書のとおりに戻ります</b>（自分で追加した費用項目と、支払いの記録はそのまま）' : '追加します'}。取り込む前に自動でバックアップします。</p>
     <div class="calc-line" style="margin-bottom:12px"><span>見積もり総額</span><span>${yen(json.total)}</span><span>今の結婚式費用</span><span>${yen(before.wedding.cost)}</span>${dep}${plan.placeholder ? `<span>仮の総額項目</span><span>${plan.leftOnPlaceholder.length ? `残す（支払い ${plan.leftOnPlaceholder.length} 件あり）` : '削除して置き換え'}</span>` : ''}</div>
     ${plan.placeholder && plan.leftOnPlaceholder.length ? '<p class="note" style="margin:0 0 12px;color:var(--danger)">仮の総額項目に支払いが残っているため削除しません。総額が二重になるので、取り込み後に支払いを移してから仮の項目を削除してください。</p>' : ''}
     <div class="list">${plan.items.map(({ it, cur }) => `<div class="row"><div class="row-main"><div class="row-title">${esc(it.name)}</div><div class="row-sub">${esc(it.cat)}${cur ? '・更新' : ''}</div></div><div class="row-end"><span class="row-amt">${yen(it.amount)}</span></div></div>`).join('')}</div>`,
     saveLabel: '取り込む',
     onSave: () => {
       autoBackup(store.exportJSON(), { force: true, reason: 'estimate' }).finally(() => {
-        try { applyEstimate(store, json, newId); closeSheet(); go('wedding'); toast(`見積書の ${json.items.length} 項目を取り込みました`); }
+        try { applyEstimate(store, json, newId); resetPriceBase(store); closeSheet(); go('wedding'); toast(`見積書の ${json.items.length} 項目を取り込みました`); }
         catch (e) { toast(e.message || '取り込めませんでした'); }
       });
       return false;

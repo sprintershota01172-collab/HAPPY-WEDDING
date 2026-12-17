@@ -197,3 +197,6 @@ export function purgeAutoLogs(store) {
   if (old.length) store.transact((t) => old.forEach((e) => t.remove('priceLog', e.id)), { label: '変更履歴の整理', noLog: true });
   return old.length;
 }
+
+// 見積書を取り込み直したときは、その状態を新しい基準にする（「未記録の変更」に出さない）
+export function resetPriceBase(store) { saveBase(store, null); store.emit({ source: 'pricelog' }); }

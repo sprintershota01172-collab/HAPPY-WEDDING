@@ -101,6 +101,27 @@ test('テスト3: ご祝儀を追加すると自己負担額が減る（予想�
   assert.equal(c.cash, 1620000 + 50000);
 });
 
+test('結婚式後に手元に残るお金: 受け取りや支払いで二重に増減しない', () => {
+  const s = newStore();
+  let c = calc(s);
+  const expect = (c) => c.cash + c.firmIncome + c.tentativeIncome + c.gifts.outstanding - c.wedding.unpaid;
+  assert.equal(c.afterWedding, expect(c));
+  assert.equal(c.afterTrip, c.afterWedding - c.trip.unpaid);
+  s.put('guests', { id: 'g1', name: '友人（新郎側）', side: 'groom', rel: 'friend', count: 5, rsvp: 'pending', expected: 150000, received: false });
+  const before = calc(s).afterWedding;
+  assert.equal(before, c.afterWedding + 150000);
+  // 予想どおり受け取っても残るお金は同じ（未受取 → 口座へ移るだけ）
+  s.patch('guests', 'g1', { received: true, actual: 150000, accountId: 'seed-a-hand' });
+  assert.equal(calc(s).afterWedding, before);
+  // 結婚式の費用を貯蓄から払っても同じ（未払い → 口座から出るだけ）
+  const it = calc(s).wItems.find((x) => x.c.unpaid >= 100000);
+  s.put('payments', { id: 'p-left', itemId: it.it.id, scope: 'wedding', amount: 100000, cur: 'JPY', status: 'paid', paidOn: '2026-06-01', accountId: 'seed-a-hand' });
+  assert.equal(calc(s).afterWedding, before);
+  // 費用が増えると、その分だけ減る
+  s.put('weddingItems', { id: 'w-left', cat: 'other', name: '追加', initial: 40000 });
+  assert.equal(calc(s).afterWedding, before - 40000);
+});
+
 test('テスト4: 外貨の支出を円換算（未払いは現在レート、支払い済みは確定円額）', () => {
   assert.equal(toJPY(123.45, 152.3), 18801); // 18801.435 → 18801
   assert.equal(toJPY(0.1, 150.5), 15); // 15.05 → 15

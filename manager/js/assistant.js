@@ -5,6 +5,7 @@ import { fmtDate, daysBetween, OWNERS } from './model.js';
 
 export const QUESTIONS = [
   ['can', '今の資金で結婚式を実施できる？'],
+  ['left', '結婚式後に手元にいくら残る？'],
   ['burden', 'ご祝儀を考えると自己負担はいくら？'],
   ['need', 'これからいくら資金が必要？'],
   ['over', '見積もりから増えた項目は？'],
@@ -19,6 +20,7 @@ export function detectIntent(q) {
   if (/旅行|ハワイ|ハネムーン|現地/.test(s)) return 'trip';
   if (/スケジュール|期限|いつ|資金繰り|問題/.test(s)) return 'schedule';
   if (/オーバー|超過|超え|増え/.test(s)) return 'over';
+  if (/残る|残り|手元|式後|結婚式後/.test(s)) return 'left';
   if (/自己負担|ご祝儀|持ち出し/.test(s)) return 'burden';
   if (/必要|あといくら|不足|足りな|貯め/.test(s)) return 'need';
   if (/実施|できる|大丈夫|足りる/.test(s)) return 'can';
@@ -43,6 +45,13 @@ export function answer(intent, c, db) {
         if (c.invest > 0) out.push(F(`投資資産 ${yen(c.invest)} を換金すれば ${c.needWithInvest > 0 ? 'なお ' + yen(c.needWithInvest) + ' 不足' : '確定分だけでも足ります'}`));
       }
       out.push(E(`結婚式の予想額は ${yen(c.wedding.cost)}（支払い済み ${yen(c.wedding.paid)}）`));
+      break;
+    }
+    case 'left': {
+      out.push(E(`結婚式後に手元に残るお金は ${c.afterWedding < 0 ? '−' + yen(-c.afterWedding) + '（不足）' : yen(c.afterWedding)} の見込みです。`));
+      out.push(P(`計算：今の貯蓄 ${yen(c.cash)} ＋ 入金予定 ${yen(c.plannedIncome)} ＋ 未受取のご祝儀 ${yen(c.gifts.outstanding)} − 結婚式のこれからの支払い ${yen(c.wedding.unpaid)}`));
+      if (c.trip.unpaid > 0) out.push(E(`新婚旅行の残り ${yen(c.trip.unpaid)} も払うと ${c.afterTrip < 0 ? '−' + yen(-c.afterTrip) : yen(c.afterTrip)} です`));
+      if (c.invest > 0) out.push(F(`投資 ${yen(c.invest)} は含めていません`));
       break;
     }
     case 'burden': {
@@ -134,7 +143,7 @@ export function contextForAI(c, db) {
       weddingCost: c.wedding.cost, weddingPaid: c.wedding.paid, tripCost: c.trip.cost, tripPaid: c.trip.paid, tripLocalSpent: c.trip.localSpent,
       cash: c.cash, investments: c.invest, firmIncomePlanned: c.firmIncome, tentativeIncomePlanned: c.tentativeIncome,
       giftForecast: c.gifts.forecast, giftReceived: c.gifts.received, giftOutstanding: c.gifts.outstanding, support: c.support,
-      finalBurden: c.finalBurden, needAdditional: c.needAdditional,
+      finalBurden: c.finalBurden, needAdditional: c.needAdditional, cashLeftAfterWedding: c.afterWedding, cashLeftAfterTrip: c.afterTrip,
     },
     weddingItems: c.wItems.map((x) => ({ category: x.it.cat, name: x.it.name, initialEstimate: x.c.initial, latestEstimate: x.c.latest, confirmed: x.c.confirmed, cost: x.c.cost, paid: x.c.paid, due: x.it.due || null, increaseReason: x.it.reason || null, unplanned: !!x.it.unplanned })),
     tripItems: c.tItems.map((x) => ({ category: x.it.cat, name: x.it.name, phase: x.it.phase, budget: x.c.budget, currency: x.it.cur, booked: x.it.booked, cost: x.c.cost, paid: x.c.paid })),

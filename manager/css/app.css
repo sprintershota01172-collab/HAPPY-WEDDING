@@ -141,6 +141,20 @@ button.stat:active { background: var(--surface); }
 .ledger { display: grid; grid-template-columns: auto 1fr; gap: 1px var(--s3); font-size: var(--fs-sub); border-top: 1px solid rgba(255, 255, 255, .16); padding-top: var(--s2); }
 .ledger span:nth-child(odd) { color: rgba(255, 255, 255, .72); }
 .ledger span:nth-child(even) { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.left { margin-top: var(--s2); background: var(--card); border: 1px solid var(--border); border-radius: var(--r-l); padding: var(--s3) var(--s3) var(--s2); }
+.left-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s2); padding: 0 var(--s1) var(--s2); border-bottom: 1px solid var(--line); }
+.left-head .k { font-size: var(--fs-body); font-weight: 600; }
+.left-head .v { font-size: var(--fs-hero); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--paid); }
+.left.short { border-color: var(--danger); }
+.left.short .left-head .v { color: var(--danger); }
+.left-ledger { display: grid; }
+.left-ledger button, .left-after { display: flex; justify-content: space-between; align-items: center; gap: var(--s2); width: 100%; min-height: 32px; padding: 0 var(--s1); font-size: var(--fs-sub); color: var(--text-2); text-align: left; }
+.left-ledger button span:last-child, .left-after b { font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--text); }
+.left-after { border-top: 1px solid var(--line); margin-top: 2px; }
+.left-after b { font-weight: 600; font-size: var(--fs-body); }
+.left-after b.neg { color: var(--danger); }
+.left-note { margin: var(--s1) var(--s1) 0; font-size: var(--fs-min); color: var(--danger); }
+.left-note.muted { color: var(--text-3); }
 .need { margin-top: var(--s2); display: flex; align-items: center; justify-content: space-between; gap: var(--s2); padding: var(--s2) var(--s3); border-radius: var(--r-s); background: var(--yellow-2); width: 100%; text-align: left; }
 .need.short { background: var(--danger-soft); }
 .need.ok { background: var(--paid-soft); }

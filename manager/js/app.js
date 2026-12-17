@@ -154,7 +154,6 @@ const ACT = {
   'open-sync': () => SH.openSync(),
   'edit-budgets': () => F.editBudgets(),
   'explain-burden': () => SH.openReport(),
-  'explain-need': () => go('funds'),
   'open-warning': (d) => { if (d.kind === 'negative') F.editAccount(d.id); else if (d.kind === 'rate') { const p = store.get('payments', d.id); const it = store.get('tripItems', d.id); F.editRate((p || it)?.cur); } else if (store.get('weddingItems', d.id)) F.editWeddingItem(d.id); else if (store.get('tripItems', d.id)) F.editTripItem(d.id); },
   'wview': (d) => { ui.weddingView = d.v; render(); },
   'commit-log': () => {

@@ -191,6 +191,11 @@ export function compute(db, today = todayISO()) {
   const needAdditional = totalUnpaid - cash - firmIncome;
   const needWithForecast = totalUnpaid - cash - firmIncome - tentativeIncome - gifts.outstanding;
   const needWithInvest = needAdditional - invest;
+  // 結婚式後に手元に残るお金（現金のみ。投資は含めない）
+  // 今の貯蓄 + まだ入っていない入金予定（確定・見込み）+ まだ受け取っていないご祝儀 − 結婚式の未払い
+  const plannedIncome = firmIncome + tentativeIncome;
+  const afterWedding = cash + plannedIncome + gifts.outstanding - wedding.unpaid;
+  const afterTrip = afterWedding - trip.unpaid;
 
   // 支払いスケジュール（明示の予定 + 項目の未予定残り）
   const schedule = buildSchedule(db, wItems, tItems, rates, today);
@@ -229,7 +234,7 @@ export function compute(db, today = todayISO()) {
     budgetLeft: totalBudget - totalCost,
     unpaidVsBudget: totalBudget - totalPaid,
     accounts, cash, invest, firmIncome, tentativeIncome, receivedIncome, support, supportReceived,
-    gifts, finalBurden, needAdditional, needWithForecast, needWithInvest,
+    gifts, finalBurden, needAdditional, needWithForecast, needWithInvest, plannedIncome, afterWedding, afterTrip,
     recoveryRate: wedding.cost > 0 ? gifts.forecast / wedding.cost : null,
     schedule, cashflow, burdenBy, increases, unplanned, tripOver, days, warnings,
   };

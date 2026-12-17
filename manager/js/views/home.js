@@ -26,12 +26,6 @@ export function renderHome(ctx) {
   const toWedding = wd ? daysBetween(c.today, wd) : null;
   const countdown = toWedding === null ? '' : toWedding > 0 ? `挙式まで${toWedding}日` : toWedding === 0 ? '今日は挙式日' : `挙式から${-toWedding}日`;
 
-  const need = c.needAdditional;
-  const needCls = need > 0 ? 'short' : 'ok';
-  const needText = need > 0
-    ? `<span class="t">${c.invest > 0 ? `投資を換金しても${c.needWithInvest > 0 ? ' ' + yen(c.needWithInvest) + ' 不足' : '足ります'}` : 'ご祝儀・見込みを含めても' + (c.needWithForecast > 0 ? ' ' + yen(c.needWithForecast) + ' 不足' : '足ります')}</span>`
-    : `<span class="t">確定分だけで ${yen(-need)} の余裕</span>`;
-
   const upcoming = c.schedule.filter((r) => r.status !== 'paid' && !r.undated).slice(0, 3);
   const undatedCount = c.schedule.filter((r) => r.status !== 'paid' && r.undated).length;
   const shortDate = c.cashflow.firm.shortDate;
@@ -55,10 +49,17 @@ export function renderHome(ctx) {
       <span>親の援助・補助金</span><span>−${yen(c.support)}</span>
     </div>
   </button>
-  <button class="need ${needCls}" data-act="explain-need">
-    <span><span class="k">${need > 0 ? '必要追加資金' : '資金は足りています'}</span><br>${needText}</span>
-    <span class="v">${need > 0 ? yen(need) : '¥0'}</span>
-  </button>
+  <section class="left ${c.afterWedding < 0 ? 'short' : ''}" aria-label="結婚式後に手元に残るお金">
+    <div class="left-head"><span class="k">結婚式後に手元に残るお金</span><span class="v">${c.afterWedding < 0 ? '−' + yen(-c.afterWedding) : yen(c.afterWedding)}</span></div>
+    <div class="left-ledger">
+      <button data-tab-go="funds"><span>今の貯蓄（現金）</span><span>${yen(c.cash)}</span></button>
+      ${c.plannedIncome ? `<button data-tab-go="funds"><span>＋ 入金予定${c.tentativeIncome ? '（見込み含む）' : ''}</span><span>${yen(c.plannedIncome)}</span></button>` : ''}
+      <button data-tab-go="guests"><span>＋ まだ受け取っていないご祝儀</span><span>${yen(c.gifts.outstanding)}</span></button>
+      <button data-tab-go="wedding"><span>− 結婚式のこれからの支払い</span><span>${yen(c.wedding.unpaid)}</span></button>
+    </div>
+    ${c.trip.unpaid > 0 ? `<button class="left-after" data-tab-go="trip"><span>新婚旅行の残り ${yen(c.trip.unpaid)} も払うと</span><b class="${c.afterTrip < 0 ? 'neg' : ''}">${c.afterTrip < 0 ? '−' + yen(-c.afterTrip) : yen(c.afterTrip)}</b></button>` : ''}
+    ${c.afterWedding < 0 ? `<p class="left-note">このままだと ${yen(-c.afterWedding)} 足りません${c.invest > 0 ? `（投資 ${yen(c.invest)} は含めていません）` : ''}</p>` : c.invest > 0 ? `<p class="left-note muted">投資 ${yen(c.invest)} は含めていません</p>` : ''}
+  </section>
   ${alerts.length ? `<div class="alerts">${alerts.slice(0, 3).join('')}</div>` : ''}
   <div class="sec">
     <div class="sec-head"><h2>予想額と資金</h2><button class="link" data-act="open-report">分析レポート</button></div>

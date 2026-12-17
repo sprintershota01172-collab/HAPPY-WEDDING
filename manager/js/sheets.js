@@ -9,6 +9,7 @@ import { costTrend, paymentJPY } from './calc.js';
 import { QUESTIONS, answer, detectIntent, contextForAI, askClaude } from './assistant.js';
 import { isRoomCode, newRoomCode } from './firebase.js';
 import { listBackups, getBackup, autoBackup } from './files.js';
+import { resetPriceBase } from './pricelog.js';
 
 let A = null;
 export function initSheets(app) { A = app; }
@@ -181,7 +182,7 @@ function settingsHTML() {
     ${row('edit-ai', 'Claude APIキー', A.prefs.aiKey ? '登録済み（この端末だけに保存）' : '未登録（なくても計算による回答は使えます）')}
   </div>
   <div class="group-head"><span>その他</span></div><div class="list">
-    ${row('reset-seed', '初期データに戻す', 'すべての入力を消して仮登録の状態に戻します（直前に自動バックアップ）')}
+    ${row('clear-data', 'データを消す', '予算・貯金・入金予定・仮登録などを選んで消します（直前に自動バックアップ）')}
   </div>
   <p class="hint muted tiny" style="margin-top:12px">データはこの端末に保存され、共有中はふたりの端末に同期されます。保存の種類：端末内・自動バックアップ・JSON書き出し。バージョン ${APP_VERSION}</p>`;
 }
@@ -300,4 +301,77 @@ export function printReport() {
   <h2>資金</h2><table>${c.accounts.map((x) => r(`${esc(x.a.name)}（${x.a.kind === 'invest' ? '投資' : '現金'}）`, yen(x.balance))).join('')}</table>`;
   closeSheet();
   setTimeout(() => window.print(), 350);
+}
+
+// ---------- データを消す ----------
+// 予算・貯金（口座）・入金予定・仮登録などを選んで消す。消す前に自動バックアップを取る
+export function openClearData() {
+  const s = A.store;
+  const set = s.get('settings', 'main') || {};
+  const accs = s.list('accounts');
+  const incomes = s.list('incomes');
+  const seedItems = [...s.list('weddingItems'), ...s.list('tripItems')].filter((x) => String(x.id).startsWith('seed-'));
+  const seedPays = s.list('payments').filter((p) => String(p.id).startsWith('seed-') && String(p.itemId || '').startsWith('seed-'));
+  const accSum = accs.reduce((a, x) => a + (Number(x.opening) || 0), 0);
+  const incSum = incomes.reduce((a, x) => a + (Number(x.status === 'received' ? x.actAmount : x.expAmount) || 0), 0);
+  const opts = [
+    { k: 'budget', label: '予算', hint: `結婚式 ${yen(Number(set.weddingBudget) || 0)}・旅行 ${yen(Number(set.tripBudget) || 0)} を0円にします` },
+    { k: 'savings', label: '貯金・口座', hint: `口座 ${accs.length}件（登録時の残高 合計 ${yen(accSum)}）と資金移動を消します。「手元現金・ご祝儀」は残高0円で残します` },
+    { k: 'incomes', label: '入金予定', hint: `親からの援助・ボーナスなど ${incomes.length}件（${yen(incSum)}）を消します` },
+    { k: 'seed', label: '仮登録の費用と支払い', hint: seedItems.length || seedPays.length ? `${seedItems.map((x) => esc(x.name)).join('・')}${seedPays.length ? `、仮の支払い ${seedPays.length}件` : ''}` : '残っていません' },
+    { k: 'all', label: 'すべて消す', hint: '費用・支払い・ご祝儀・旅行・口座・入金・履歴をすべて消し、空の状態から始めます（挙式日や会場名などの基本設定と、残高0円の「手元現金・ご祝儀」は残します）' },
+  ];
+  openSheet({
+    title: 'データを消す',
+    html: `<p class="note y" style="margin:0 0 12px">消したいものを選んでください。消す前に、今の状態を自動バックアップに保存します（設定の「自動バックアップ」から戻せます）。共有中は相手の端末からも消えます。</p>
+      <div class="form"><div class="fgrid">${opts.map((o) => `<div class="field full"><label class="toggle" for="clr-${o.k}"><span>${o.label}<br><span class="hint">${o.hint}</span></span><input type="checkbox" role="switch" id="clr-${o.k}" data-clr="${o.k}"></label></div>`).join('')}</div></div>`,
+    saveLabel: '消す',
+    onMount: (root) => {
+      const all = root.querySelector('[data-clr=all]');
+      all.addEventListener('change', () => root.querySelectorAll('[data-clr]').forEach((x) => { if (x !== all) { x.checked = all.checked; x.disabled = all.checked; } }));
+    },
+    onSave: (root) => {
+      const pick = Object.fromEntries([...root.querySelectorAll('[data-clr]')].map((x) => [x.dataset.clr, x.checked]));
+      if (!Object.values(pick).some(Boolean)) { toast('消すものを選んでください'); return false; }
+      const names = opts.filter((o) => pick[o.k]).map((o) => o.label);
+      if (!confirm(`${pick.all ? 'すべてのデータ' : names.join('・')}を消します。よろしいですか？`)) return false;
+      autoBackup(s.exportJSON(), { force: true, reason: 'clear' }).finally(() => {
+        clearData(s, pick);
+        resetPriceBase(s);
+        closeSheet();
+        toast(pick.all ? 'すべてのデータを消しました' : `${names.join('・')}を消しました`);
+      });
+      return false;
+    },
+  });
+}
+
+export function clearData(s, pick) {
+  s.transact((t) => {
+    if (pick.all) {
+      for (const col of ['weddingItems', 'tripItems', 'payments', 'accounts', 'incomes', 'transfers', 'guests', 'priceLog']) for (const r of s.list(col)) {
+        // ご祝儀の受け取り先に使う「手元現金・ご祝儀」は残高0円で残す
+        if (col === 'accounts' && r.id === 'seed-a-hand') t.patch(col, r.id, { opening: 0, adj: [] }); else t.remove(col, r.id);
+      }
+      t.patch('settings', 'main', { weddingBudget: 0, tripBudget: 0 });
+      return;
+    }
+    if (pick.budget) t.patch('settings', 'main', { weddingBudget: 0, tripBudget: 0 });
+    if (pick.savings) {
+      const keep = 'seed-a-hand';
+      const gone = new Set();
+      for (const a of s.list('accounts')) {
+        if (a.id === keep) t.patch('accounts', a.id, { opening: 0, adj: [] });
+        else { t.remove('accounts', a.id); gone.add(a.id); }
+      }
+      for (const r of s.list('transfers')) t.remove('transfers', r.id);
+      // 消した口座を使っていた記録は「資金から差し引かない」にする
+      for (const col of ['payments', 'incomes', 'guests']) for (const r of s.list(col)) if (gone.has(r.accountId)) t.patch(col, r.id, { accountId: col === 'payments' ? 'none' : '' });
+    }
+    if (pick.incomes) for (const r of s.list('incomes')) t.remove('incomes', r.id);
+    if (pick.seed) {
+      for (const p of s.list('payments')) if (String(p.id).startsWith('seed-') && String(p.itemId || '').startsWith('seed-')) t.remove('payments', p.id);
+      for (const col of ['weddingItems', 'tripItems']) for (const r of s.list(col)) if (String(r.id).startsWith('seed-') && !s.list('payments').some((p) => p.itemId === r.id && !String(p.id).startsWith('seed-'))) t.remove(col, r.id);
+    }
+  }, { label: 'データを消す', noLog: true });
 }

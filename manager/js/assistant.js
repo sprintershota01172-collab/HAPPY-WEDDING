@@ -42,7 +42,7 @@ export function answer(intent, c, db) {
         out.push(E(`見込みの入金 ${yen(c.tentativeIncome)} とご祝儀の未受取 ${yen(c.gifts.outstanding)} を含めると ${c.needWithForecast > 0 ? yen(c.needWithForecast) + ' 不足' : '足ります'}`));
         if (c.invest > 0) out.push(F(`投資資産 ${yen(c.invest)} を換金すれば ${c.needWithInvest > 0 ? 'なお ' + yen(c.needWithInvest) + ' 不足' : '確定分だけでも足ります'}`));
       }
-      out.push(c.wedding.left >= 0 ? E(`結婚式の見込み ${yen(c.wedding.cost)} は予算 ${yen(c.wedding.budget)} の範囲内（残り ${yen(c.wedding.left)}）`) : E(`結婚式の見込み ${yen(c.wedding.cost)} は予算を ${yen(-c.wedding.left)} 超えています`));
+      out.push(!(c.wedding.budget > 0) ? F('結婚式の予算は未設定です。ホームの「結婚式の予算」から設定できます。') : c.wedding.left >= 0 ? E(`結婚式の見込み ${yen(c.wedding.cost)} は予算 ${yen(c.wedding.budget)} の範囲内（残り ${yen(c.wedding.left)}）`) : E(`結婚式の見込み ${yen(c.wedding.cost)} は予算を ${yen(-c.wedding.left)} 超えています`));
       break;
     }
     case 'burden': {
@@ -67,8 +67,8 @@ export function answer(intent, c, db) {
     }
     case 'over': {
       const list = c.increases.slice(0, 5);
-      if (c.wedding.left < 0) out.push(E(`結婚式全体が予算を ${yen(-c.wedding.left)} 超えています。`));
-      if (c.trip.left < 0) out.push(E(`新婚旅行全体が予算を ${yen(-c.trip.left)} 超えています。`));
+      if (c.wedding.left < 0 && c.wedding.budget > 0) out.push(E(`結婚式全体が予算を ${yen(-c.wedding.left)} 超えています。`));
+      if (c.trip.left < 0 && c.trip.budget > 0) out.push(E(`新婚旅行全体が予算を ${yen(-c.trip.left)} 超えています。`));
       if (!list.length && !c.tripOver.length) out.push(P('当初見積もりから増えた項目、予算を超えた旅行費用はありません。'));
       for (const x of list) out.push((x.c.confirmed ? F : E)(`${x.it.name}：${yen(x.c.initial)} → ${yen(x.c.latest)}（${yen(x.c.diff, { sign: true })}）${x.it.reason ? '理由：' + x.it.reason : ''}`));
       for (const x of c.tripOver.slice(0, 3)) out.push(E(`旅行｜${x.it.name}：予算 ${yen(x.c.budget)} に対し ${yen(x.c.cost)}（${yen(x.c.over, { sign: true })}）`));
@@ -94,7 +94,7 @@ export function answer(intent, c, db) {
     }
     case 'trip': {
       const tr = c.trip;
-      out.push(tr.left >= 0 ? E(`新婚旅行で使える残り予算は ${yen(tr.left)} です。`) : E(`新婚旅行は予算を ${yen(-tr.left)} 超える見込みです。`));
+      out.push(!(tr.budget > 0) ? F('新婚旅行の予算は未設定です。') : tr.left >= 0 ? E(`新婚旅行で使える残り予算は ${yen(tr.left)} です。`) : E(`新婚旅行は予算を ${yen(-tr.left)} 超える見込みです。`));
       out.push(F(`支払い済み ${yen(tr.paid)}（うち現地支出 ${yen(tr.localSpent)}）`));
       out.push(E(`見込み総額 ${yen(tr.cost)}（予約費用 ${yen(tr.bookingCost)}・現地 ${yen(Math.max(tr.localBudget, tr.localSpent))}）`));
       const rates = db.rateRecords.filter((r) => r.rate > 0).map((r) => `1${r.id}=${r.rate}円`).join('、');

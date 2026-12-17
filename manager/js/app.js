@@ -235,11 +235,7 @@ const ACT = {
   'open-export': () => SH.openExport(),
   'export-csv': (d) => SH.exportCSV(d.id),
   'print-report': () => SH.printReport(),
-  'reset-seed': async () => {
-    if (!confirm('すべての入力を消して、初期データ（仮登録）に戻しますか？\n直前の状態は自動バックアップに保存されます。')) return;
-    await autoBackup(store.exportJSON(), { force: true, reason: 'reset' });
-    store.resetToSeed(); closeSheet(); toast('初期データに戻しました');
-  },
+  'clear-data': () => SH.openClearData(),
 };
 function importJSON({ estimateOnly = false } = {}) {
   const input = document.createElement('input'); input.type = 'file'; input.accept = 'application/json,.json';

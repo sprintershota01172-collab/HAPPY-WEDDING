@@ -354,3 +354,24 @@ test('変更履歴: 自動で残っていた古い履歴だけを消し、「変
   assert.deepEqual(s.list('priceLog').map((e) => e.id), ['c']);
   assert.equal(purgeAutoLogs(s), 0);
 });
+
+test('データを消す: 予算・貯金・入金予定・仮登録を選んで消し、使っていた口座の記録は「差し引かない」になる', async () => {
+  globalThis.window = globalThis.window || {};
+  const { clearData } = await import('../js/sheets.js');
+  const s = newStore();
+  s.put('weddingItems', { id: 'w1', cat: '料理・飲物', name: '料理', initial: 500000 });
+  s.put('payments', { id: 'p1', scope: 'wedding', itemId: 'w1', amount: 100000, cur: 'JPY', status: 'paid', paidOn: '2026-12-10', accountId: 'seed-a-bride' });
+  clearData(s, { budget: true, savings: true, incomes: true, seed: true });
+  const c = calc(s);
+  assert.equal(c.wedding.budget, 0); assert.equal(c.trip.budget, 0);
+  assert.deepEqual(s.list('accounts').map((a) => a.id), ['seed-a-hand']);
+  assert.equal(c.cash, 0); assert.equal(c.invest, 0);
+  assert.equal(s.list('incomes').length, 0); assert.equal(c.firmIncome, 0);
+  assert.equal(s.get('payments', 'p1').accountId, 'none');
+  assert.equal(s.get('weddingItems', 'seed-w-total'), null); assert.equal(s.get('tripItems', 'seed-t-total'), null);
+  assert.equal(s.get('payments', 'seed-p-t1'), null);
+  assert.ok(s.get('weddingItems', 'w1'), '自分で入れた費用は残る');
+  clearData(s, { all: true });
+  assert.equal(s.list('weddingItems').length, 0); assert.equal(s.list('payments').length, 0); assert.deepEqual(s.list('accounts').map((a) => [a.id, a.opening]), [['seed-a-hand', 0]]);
+  assert.equal(s.get('settings', 'main').weddingDate, '2027-02-20', '基本設定は残る');
+});

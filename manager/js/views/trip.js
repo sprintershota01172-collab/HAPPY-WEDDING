@@ -19,13 +19,13 @@ export function renderTrip(ctx) {
     ${kv.length ? `<div class="kv">${kv.map(([k, v]) => `<span>${k}</span><span>${esc(v)}</span>`).join('')}</div>` : '<div class="meta" style="margin-top:4px">タップしてフライト・ホテル・予約番号を登録</div>'}
   </button>
   <div class="panel" style="margin-top:12px"><div class="summary">
-    <div class="stat"><span class="k">予算</span><span class="v">${yen(tr.budget)}</span></div>
-    <div class="stat"><span class="k">見込み</span><span class="v ${tr.left < 0 ? 'neg' : ''}">${yen(tr.cost)}</span></div>
+    <div class="stat"><span class="k">予算</span><span class="v">${tr.budget > 0 ? yen(tr.budget) : '<span class="muted">未設定</span>'}</span></div>
+    <div class="stat"><span class="k">見込み</span><span class="v ${tr.left < 0 && tr.budget > 0 ? 'neg' : ''}">${yen(tr.cost)}</span></div>
     <div class="stat"><span class="k">支払い済み</span><span class="v pos">${yen(tr.paid)}</span></div>
     <div class="stat"><span class="k">現地支出</span><span class="v">${yen(tr.localSpent)}</span></div>
   </div>
   ${summaryBar(tr.cost, tr.paid, tr.budget)}
-  <div class="summary-note"><span>${tr.left >= 0 ? `使える残り予算 ${yen(tr.left)}` : `<span class="neg">予算超過 ${yen(-tr.left)}</span>`}</span><span>予約 ${yen(tr.bookingCost)}・現地 ${yen(Math.max(tr.localBudget, tr.localSpent))}</span></div></div>
+  <div class="summary-note"><span>${!(tr.budget > 0) ? '予算は未設定' : tr.left >= 0 ? `使える残り予算 ${yen(tr.left)}` : `<span class="neg">予算超過 ${yen(-tr.left)}</span>`}</span><span>予約 ${yen(tr.bookingCost)}・現地 ${yen(Math.max(tr.localBudget, tr.localSpent))}</span></div></div>
   <div class="toolbar">
     <div class="seg" role="group" aria-label="表示"><button data-act="tview" data-v="booking" aria-pressed="${view === 'booking'}">予約費用</button><button data-act="tview" data-v="local" aria-pressed="${view === 'local'}">現地支出</button><button data-act="tview" data-v="days" aria-pressed="${view === 'days'}">日別予算</button></div>
   </div>

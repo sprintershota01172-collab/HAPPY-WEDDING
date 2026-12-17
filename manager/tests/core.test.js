@@ -285,22 +285,13 @@ test('見積もりの明細: 単価×数量の合計、値引き、サービス�
   assert.throws(() => checkEstimate({ ...est, items: est.items.map((x) => (x.key === '01' ? { ...x, amount: 1 } : x)) }));
 });
 
-// 人数に連動する明細（架空のデータ）
-import { linkOf, relink } from '../js/lines.js';
-test('人数を変えると、人数に連動する明細の数量だけが変わる', () => {
-  const lines = [
-    { n: 'コース', u: 10000, q: 40 },        // ゲスト人数と同じ → 連動
-    { n: 'ドリンク', u: 3000, q: 42 },       // 新郎新婦込み（+2） → 連動
-    { n: '引出物', u: 5000, q: 30 },         // 人数と違う → 連動しない
-    { n: '値引き', u: -500, q: 40 },          // 値引きも人数に連動
-    { n: '席札', u: 0, q: 40 },               // 0円は連動しない
-    { n: 'ケーキ', u: 1500, q: 42, per: null }, // 連動をやめた行
-  ];
-  assert.deepEqual(lines.map((l) => linkOf(l, 40)), [0, 2, null, 0, null, null]);
-  const next = relink(lines, 40, 45);
-  assert.deepEqual(next.map((l) => l.q), [45, 47, 30, 45, 40, 42]);
-  assert.deepEqual(next.map((l) => l.per), [0, 2, undefined, 0, undefined, null]);
-  // 連動を明示した後は、人数を戻すと元の数量に戻る
-  assert.deepEqual(relink(next, 45, 40).map((l) => l.q), [40, 42, 30, 40, 40, 42]);
-  assert.equal(relink(next, 45, 45), null);
+// 明細を変えたときの費用項目（架空のデータ）
+import { linesPatch } from '../js/lines.js';
+test('明細を変えると、当初見積もりは残り、明細の合計が最新見積もりになる', () => {
+  const cur = { initial: 100000, latest: null, hist: [{ d: '2026-10-01', v: 100000 }] };
+  const p = linesPatch(cur, [{ n: 'コース', u: 10000, q: 11 }], '2026-12-17');
+  assert.equal(p.initial, 100000);
+  assert.equal(p.latest, 110000);
+  assert.deepEqual(p.hist.at(-1), { d: '2026-12-17', v: 110000 });
+  assert.equal(linesPatch(cur, [{ n: 'コース', u: 10000, q: 10 }], '2026-12-17').latest, null);
 });

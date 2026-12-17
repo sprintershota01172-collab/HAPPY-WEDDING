@@ -4,7 +4,7 @@ import { yen, fmtCur, toJPY, CURRENCIES, parseAmount } from './money.js';
 import { WEDDING_CATS, TRIP_CATS, TRIP_BOOKING_CATS, OWNERS, SIDES, RELS, RSVP, INVITE, INCOME_TYPES, METHODS, TRIP_STATUS, todayISO, fmtDate, tripDaysSeed, isISODate } from './model.js';
 import { weddingItemCalc, tripItemCalc, paymentJPY } from './calc.js';
 import { newId } from './store.js';
-import { lineAmount, linesSum, hasLines, parseSigned, parseQty, autoAmounts, linkOf, relink, headcountItems, linesPatch } from './lines.js';
+import { lineAmount, linesSum, hasLines, parseSigned, parseQty, autoAmounts } from './lines.js';
 import { prepareFile, putBlob, getBlob, delBlob, blobToDataURL, dataURLToBlob } from './files.js';
 
 let A = null;
@@ -183,14 +183,12 @@ const fs = (title, html, extra = '') => `<section class="fs"><h3 class="fs-h"><s
 function lineHTML(l = {}) {
   const u = has(l.u) && l.u !== 0 ? (l.u < 0 ? '-' : '') + Math.abs(l.u).toLocaleString('ja-JP') : (l.u === 0 && l.n ? '0' : '');
   const q = has(l.q) ? String(l.q) : '1';
-  const per = Number.isInteger(l.per) ? String(l.per) : l.per === null ? 'none' : '';
-  const linked = l.n && linkOf(l, Number(A.ctx().db.settings.guestPlan) || 0) !== null;
-  return `<div class="line" data-line data-per="${per}">
+  return `<div class="line" data-line>
     <div class="line-top"><input class="ln-n" value="${esc(l.n || '')}" placeholder="品名" maxlength="80" aria-label="品名" enterkeyhint="next" autocomplete="off"><button type="button" class="line-del" data-line-del aria-label="この明細を削除"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
     <div class="line-calc">
       <label><span>単価</span><input class="ln-u" inputmode="decimal" value="${esc(u)}" placeholder="0" aria-label="単価（値引きは -）" autocomplete="off"></label>
       <span class="x">×</span>
-      <label class="q"><span${linked ? ' class="ln-linked"' : ''}>${linked ? '人数' : '数量'}</span><input class="ln-q" inputmode="numeric" value="${esc(q)}" aria-label="数量" autocomplete="off"></label>
+      <label class="q"><span>数量</span><input class="ln-q" inputmode="numeric" value="${esc(q)}" aria-label="数量" autocomplete="off"></label>
       <span class="x">=</span>
       <b class="ln-a">¥0</b>
       <label class="ln-s" title="サービス料の対象"><input type="checkbox" class="ln-svc"${l.svc === false ? '' : ' checked'}><span>サ</span></label>
@@ -214,13 +212,7 @@ function readLines(root) {
     if (u === null || q === null) return { error: `明細「${n || '名前なし'}」の${u === null ? '単価' : '数量'}を数字で入力してください`, el };
     if (!n && !u && !note) continue;
     if (!n) return { error: '明細の品名を入力してください', el };
-    // 人数に連動する行は、数量を人数と違う値に変えたら連動をやめる
-    const g = Number(A.ctx().db.settings.guestPlan) || 0;
-    const pr = el.dataset.per;
-    const line = { n, u, q, note, svc: el.querySelector('.ln-svc').checked };
-    if (pr === 'none') line.per = null;
-    else if (pr !== '' && pr !== undefined) line.per = q === g + Number(pr) ? Number(pr) : null;
-    out.push(line);
+    out.push({ n, u, q, note, svc: el.querySelector('.ln-svc').checked });
   }
   return { lines: out };
 }
@@ -277,9 +269,7 @@ export function editWeddingItem(id, preset = {}) {
     top = `<div class="calc-line" style="margin-bottom:12px"><span>${auto.type === 'service' ? '（サ）の明細の合計' : '項目の合計＋サービス料'}</span><span>${yen(auto.type === 'service' ? svcBase : taxBase)}</span><span>× ${esc(auto.rate)}%（1円未満切り捨て）</span><span>${yen(it._auto ?? 0)}</span></div>` + top;
   }
   const money = fs('金額', top + fieldsHTML(moneyFields, v), c && c.planned ? `<span class="tiny muted">支払い予定 ${yen(c.planned)}</span>` : '');
-  const inHc = id && headcountItems([rec], Number(db.settings.guestPlan) || 0).length;
-  const hcBtn = inHc ? `<button type="button" class="hc-card hc-card-sm" data-act="headcount"><span class="hc-card-main"><span class="hc-card-t">人数と単価を変える</span><span class="hc-card-s">人数をまとめて変更</span></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>` : '';
-  const detail = auto ? '' : fs('見積もりの明細', hcBtn + linesBlock(rec.lines), hasLines(rec) ? `<span class="tiny muted">${rec.lines.length}行</span>` : '');
+  const detail = auto ? '' : fs('見積もりの明細', linesBlock(rec.lines), hasLines(rec) ? `<span class="tiny muted">${rec.lines.length}行</span>` : '');
   const info = fs('内容', fieldsHTML(W_INFO, v));
   openSheet({
     title: id ? '費用項目' : '費用項目を追加',
@@ -957,17 +947,7 @@ export function editBudgets() {
     onMount: (root) => root.addEventListener('input', () => { const a = parseAmount(root.querySelector('[data-k="weddingBudget"]').value) || 0; const b = parseAmount(root.querySelector('[data-k="tripBudget"]').value) || 0; root.querySelector('#bsum').textContent = yen(a + b); }),
     onSave: (root) => {
       const r = validate(root, B_FIELDS); if (!r.ok) return false;
-      // 招待予定人数を変えたら、人数に連動する明細の数量も合わせる
-      const g0 = Number(rec.guestPlan) || 0; const g1 = Number(r.v.guestPlan) || 0;
-      S().transact((t) => {
-        t.patch('settings', 'main', { ...r.v, groomName: r.v.groomName || '新郎', brideName: r.v.brideName || '新婦' });
-        if (g1 > 0 && g0 > 0 && g1 !== g0) {
-          for (const it of S().list('weddingItems')) {
-            const nl = relink(it.lines, g0, g1);
-            if (nl) t.patch('weddingItems', it.id, linesPatch(it, nl, todayISO()));
-          }
-        }
-      }, { label: '予算' });
+      S().patch('settings', 'main', { ...r.v, groomName: r.v.groomName || '新郎', brideName: r.v.brideName || '新婦' }, { label: '予算' });
       toast('保存しました'); return true;
     },
   });

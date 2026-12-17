@@ -1,7 +1,7 @@
 import { esc } from '../ui.js';
 import { yen } from '../money.js';
 import { WEDDING_CATS, fmtDate, daysBetween } from '../model.js';
-import { headcountCard } from '../headcount.js';
+import { lineTableCard } from '../linetable.js';
 
 export function summaryBar(cost, paid, budget) {
   const max = Math.max(cost, budget, 1);
@@ -57,7 +57,7 @@ export function renderWedding(ctx) {
   const groups = WEDDING_CATS.map((cat) => ({ cat, items: c.wItems.filter((x) => x.it.cat === cat) })).filter((g) => g.items.length);
   const other = c.wItems.filter((x) => !WEDDING_CATS.includes(x.it.cat));
   if (other.length) groups.push({ cat: 'その他', items: other });
-  return head + headcountCard(ctx.db) + groups.map((g) => `
+  return head + lineTableCard(ctx.db) + groups.map((g) => `
     <div class="group-head"><span>${esc(g.cat)}</span><span class="num">${yen(g.items.reduce((a, x) => a + x.c.cost, 0))}</span></div>
     <div class="list">${g.items.map((x) => itemRow(x, c.today)).join('')}</div>`).join('');
 }

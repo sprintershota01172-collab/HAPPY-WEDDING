@@ -372,60 +372,33 @@ details.more[open] > summary { margin-bottom: var(--s2); }
 .lines-foot .btn { height: 40px; font-size: var(--fs-sub); }
 .lines-foot b { color: var(--text); font-size: var(--fs-body); font-variant-numeric: tabular-nums; }
 
-/* ---------- 人数と単価 ---------- */
-.hc-card { display: flex; align-items: center; gap: var(--s3); width: 100%; text-align: left; background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: var(--s3); margin-bottom: var(--s4); color: var(--text); }
-.hc-card:active { background: var(--surface); }
-.hc-card-icon { width: 40px; height: 40px; flex: none; border-radius: 12px; background: var(--accent-soft); display: grid; place-items: center; color: var(--accent); }
-.hc-card-icon svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
-.hc-card-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.hc-card-t { font-weight: 700; font-size: var(--fs-body); }
-.hc-card-s { font-size: var(--fs-sub); color: var(--text-2); }
-.hc-card-g { flex: none; font-size: var(--fs-sub); color: var(--text-2); }
-.hc-card-g b { font-size: 22px; color: var(--accent); font-variant-numeric: tabular-nums; margin-right: 1px; }
-.hc-card .chev { width: 18px; height: 18px; flex: none; fill: none; stroke: var(--text-3); stroke-width: 2; }
-.hc-card-sm { margin-bottom: var(--s3); background: var(--accent-soft); border-color: transparent; }
-.hc-card-sm .hc-card-t { color: var(--accent); }
-
-.hc-guests { text-align: center; }
-.hc-guests .fs-h { justify-content: center; }
-.hc-step { display: flex; align-items: center; justify-content: center; gap: var(--s4); }
-.hc-btn { width: 56px; height: 56px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 28px; line-height: 1; display: grid; place-items: center; }
-.hc-btn:active { background: var(--accent-2); }
-.hc-gv { display: flex; align-items: baseline; gap: 2px; }
-.hc-gv input { width: 92px; height: 56px; text-align: center; font-size: 40px; font-weight: 700; font-variant-numeric: tabular-nums; border: 0; border-bottom: 2px solid var(--border); background: transparent; color: var(--text); border-radius: 0; padding: 0; }
-.hc-gv input:focus { outline: none; border-bottom-color: var(--accent); }
-.hc-gv span { font-size: var(--fs-body); color: var(--text-2); font-weight: 600; }
-.hc-sub { margin: var(--s2) 0 var(--s3); font-size: var(--fs-sub); color: var(--text-2); }
-.hc-per { display: flex; flex-direction: column; align-items: center; gap: 2px; background: var(--surface); border-radius: 10px; padding: var(--s2) var(--s3); font-size: var(--fs-sub); color: var(--text-2); }
-.hc-per b { color: var(--text); font-size: var(--fs-body); font-variant-numeric: tabular-nums; }
-
-.hc-isum { color: var(--text); font-variant-numeric: tabular-nums; }
-.hc-lines { display: flex; flex-direction: column; }
-.hc-line { padding: var(--s2) 0; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; }
-.hc-line:first-child { border-top: 0; padding-top: 0; }
-.hc-l1 { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s2); }
-.hc-n { font-size: var(--fs-sub); font-weight: 600; min-width: 0; }
-.hc-a { flex: none; font-variant-numeric: tabular-nums; font-size: var(--fs-body); }
-.hc-a.neg { color: var(--paid); }
-.hc-l2 { display: flex; align-items: center; gap: 6px; }
-.hc-u { display: flex; align-items: center; gap: 4px; flex: 1; min-width: 0; border: 1px solid var(--border); border-radius: 10px; height: 44px; padding: 0 8px; background: var(--card); }
-.hc-u span { font-size: var(--fs-min); color: var(--text-2); font-weight: 600; flex: none; }
-.hc-u input { flex: 1; min-width: 0; width: 100%; border: 0; height: 100%; text-align: right; font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; background: transparent; color: var(--text); padding: 0; }
-.hc-u:focus-within { border-color: var(--accent); }
-.hc-x { color: var(--text-3); flex: none; }
-.hc-q { display: flex; align-items: center; gap: 4px; flex: none; }
-.hc-qstep { display: flex; align-items: center; border: 1px solid var(--border); border-radius: 10px; height: 44px; overflow: hidden; background: var(--card); }
-.hc-qstep button { width: 34px; height: 100%; font-size: 20px; color: var(--accent); }
-.hc-qstep button:active { background: var(--surface); }
-.hc-qi { width: 44px; height: 100%; border: 0; border-left: 1px solid var(--line); border-right: 1px solid var(--line); text-align: center; font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; background: transparent; color: var(--text); padding: 0; border-radius: 0; }
-.hc-link { height: 44px; border-radius: 10px; padding: 0 10px; font-size: var(--fs-sub); font-weight: 600; border: 1px dashed var(--border); color: var(--text-2); }
-.hc-link.on { border: 0; background: var(--accent-soft); color: var(--accent); display: flex; align-items: center; gap: 6px; min-width: 120px; justify-content: space-between; padding: 0 12px; }
-.hc-link.on b { font-size: 18px; font-variant-numeric: tabular-nums; color: var(--accent); }
-.hc-link.on b::after { content: '名'; font-size: var(--fs-min); margin-left: 1px; font-weight: 600; }
-.hc-u input.bad, .hc-qi.bad, .hc-gv input.bad { color: var(--danger); }
-.hc-foot { position: sticky; bottom: calc(-1 * (var(--s5) + env(safe-area-inset-bottom, 0px))); margin: var(--s2) calc(-1 * var(--s4)) calc(-1 * (var(--s5) + env(safe-area-inset-bottom, 0px))); padding: var(--s3) var(--s4) calc(var(--s3) + env(safe-area-inset-bottom, 0px)); background: var(--card); border-top: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: var(--s2); z-index: 2; }
-.hc-foot > div { display: flex; flex-direction: column; }
-.hc-foot > div span { font-size: var(--fs-min); color: var(--text-2); font-weight: 600; }
-.hc-foot > div b { font-size: 20px; font-variant-numeric: tabular-nums; }
-.hc-foot #hc-diff { font-weight: 700; font-variant-numeric: tabular-nums; }
-.line-calc label > span.ln-linked { color: var(--accent); }
+/* ---------- 明細の一覧（内容・単価・数量・合計） ---------- */
+.lt-card { display: flex; align-items: center; gap: var(--s3); width: 100%; text-align: left; background: var(--accent-soft); border-radius: 14px; padding: var(--s3) var(--s4); margin-bottom: var(--s4); color: var(--accent); }
+.lt-card:active { opacity: .8; }
+.lt-card-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.lt-card-t { font-weight: 700; font-size: var(--fs-body); }
+.lt-card-s { font-size: var(--fs-sub); color: var(--text-2); }
+.lt-card .chev { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; }
+.lt { --lt-cols: minmax(0, 1fr) 88px 44px 76px; }
+.lt-head, .lt-row { display: grid; grid-template-columns: var(--lt-cols); gap: 4px; align-items: center; }
+.lt-head { position: sticky; top: calc(-1 * var(--s3)); z-index: 2; background: var(--page); padding: var(--s2) 0; margin-top: calc(-1 * var(--s2)); font-size: var(--fs-min); font-weight: 700; color: var(--text-2); border-bottom: 1px solid var(--border); }
+.lt-head span:not(:first-child) { text-align: right; }
+.lt-head { padding-left: 9px; padding-right: 9px; }
+.lt-head span:nth-child(2), .lt-head span:nth-child(3) { padding-right: 6px; }
+.lt-group { background: var(--card); border: 1px solid var(--line); border-radius: 12px; margin-top: var(--s3); overflow: hidden; }
+.lt-gh { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s2); padding: 8px; background: var(--surface); font-size: var(--fs-sub); font-weight: 700; color: var(--accent); }
+.lt-gh b { color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.lt-row { padding: 6px 8px; border-top: 1px solid var(--line); min-height: 48px; }
+.lt-n { font-size: var(--fs-sub); line-height: 1.35; overflow-wrap: anywhere; }
+.lt-row input { width: 100%; min-width: 0; height: 38px; border: 1px solid var(--border); border-radius: 8px; padding: 0 5px; text-align: right; font-size: 16px; font-weight: 600; letter-spacing: -.2px; font-variant-numeric: tabular-nums; background: var(--card); color: var(--text); -webkit-appearance: none; appearance: none; }
+.lt-row input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+.lt-row input:disabled { background: var(--surface); color: var(--text-3); }
+.lt-row input.bad { color: var(--danger); border-color: var(--danger); }
+.lt-a { text-align: right; font-variant-numeric: tabular-nums; font-size: var(--fs-sub); white-space: nowrap; }
+.lt-a.neg { color: var(--paid); }
+.lt-c { text-align: right; padding-right: 8px; color: var(--text-2); font-size: var(--fs-sub); }
+.lt-foot { position: sticky; bottom: calc(-1 * (var(--s5) + env(safe-area-inset-bottom, 0px))); margin: var(--s3) calc(-1 * var(--s4)) calc(-1 * (var(--s5) + env(safe-area-inset-bottom, 0px))); padding: var(--s3) var(--s4) calc(var(--s3) + env(safe-area-inset-bottom, 0px)); background: var(--card); border-top: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: var(--s2); z-index: 2; }
+.lt-foot > div { display: flex; flex-direction: column; }
+.lt-foot > div span { font-size: var(--fs-min); color: var(--text-2); font-weight: 600; }
+.lt-foot > div b { font-size: 20px; font-variant-numeric: tabular-nums; }
+.lt-foot #lt-diff { font-weight: 700; font-variant-numeric: tabular-nums; }

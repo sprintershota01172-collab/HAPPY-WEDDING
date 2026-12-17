@@ -17,7 +17,7 @@ import { isEstimate, planEstimate, applyEstimate } from './estimate.js';
 import { newId } from './store.js';
 import { yen } from './money.js';
 import { APP_VERSION } from './version.js';
-import { initHeadcount, openHeadcount } from './headcount.js';
+import { initLineTable, openLineTable } from './linetable.js';
 
 const PREFS_KEY = 'hwm_prefs_v1';
 const SYNC_KEY = 'hwm_sync_v1';
@@ -94,7 +94,7 @@ async function uploadFile(id, p) {
 async function downloadFile(id) { return app.backend?.readFile ? app.backend.readFile(id) : null; }
 
 const app = { store, ctx, ui, prefs, savePrefs, sync, uploadFile, downloadFile, backend: null, render: () => render() };
-F.initForms(app); SH.initSheets(app); initHeadcount(app);
+F.initForms(app); SH.initSheets(app); initLineTable(app);
 
 // ---------- 描画 ----------
 const TITLES = { home: 'ホーム', wedding: '結婚式', guests: 'ご祝儀', trip: '新婚旅行', funds: '資金' };
@@ -144,7 +144,7 @@ const ACT = {
   // 結婚式
   'add-witem': () => F.editWeddingItem(null),
   'edit-witem': (d) => F.editWeddingItem(d.id),
-  'headcount': () => openHeadcount(),
+  'line-table': () => openLineTable(),
   'delete-witem': (d) => F.deleteWeddingItem(d.id),
   'item-pay': (d) => F.itemPay(d.id, d.mode),
   'split-item': (d) => F.splitItem(d.col, d.id),

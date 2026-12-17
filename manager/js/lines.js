@@ -51,28 +51,6 @@ export function checkLines(lines) {
   return null;
 }
 
-// ---------- 人数に連動する明細 ----------
-// per: 数量 = ゲスト人数 + per（0 = ゲスト人数、2 = 新郎新婦を含む人数）。null は連動しない。
-// per が未設定の明細（見積書から取り込んだまま）は、単価があり数量がゲスト人数か＋2と同じなら連動とみなす
-export function linkOf(l, guests) {
-  if (Number.isInteger(l?.per)) return l.per;
-  if (l?.per === null || !(guests > 0) || !Number(l?.u)) return null;
-  if (l.q === guests) return 0;
-  if (l.q === guests + 2) return 2;
-  return null;
-}
-// ゲスト人数を変えたときの明細。連動する行の数量を変え、連動を明示して残す。変化がなければ null
-export function relink(lines, oldG, newG) {
-  let changed = false;
-  const out = (lines || []).map((l) => {
-    const p = linkOf(l, oldG);
-    if (p === null) return l;
-    const q = Math.max(0, newG + p);
-    if (q !== l.q || l.per !== p) changed = true;
-    return { ...l, q, per: p };
-  });
-  return changed ? out : null;
-}
 // 明細を変えたときの費用項目の変更（当初見積もりは残し、明細の合計を最新見積もりに入れる）
 export function linesPatch(cur, lines, today) {
   const sum = linesSum(lines);
@@ -81,9 +59,4 @@ export function linesPatch(cur, lines, today) {
   const last = hist[hist.length - 1];
   if (!last || last.v !== sum) { if (last && last.d === today) hist[hist.length - 1] = { d: today, v: sum }; else hist.push({ d: today, v: sum }); }
   return { lines, initial, latest: sum === initial ? null : sum, hist };
-}
-// 人数と単価の画面に出す費用項目（人数に連動する明細があるか、料理・飲み物・引き出物）
-export const HEADCOUNT_CATS = ['料理・飲み物', '引き出物'];
-export function headcountItems(items, guests) {
-  return items.filter((it) => !it.auto && hasLines(it) && (HEADCOUNT_CATS.includes(it.cat) || it.lines.some((l) => linkOf(l, guests) !== null)));
 }

@@ -42,7 +42,8 @@ function itemBlock(x, today) {
       <input class="wt-q" data-inline data-i="${i}" inputmode="numeric" value="${Number(l.q) || 0}" aria-label="${esc(l.n)}の数量"${fixed ? ' disabled' : ''}>
       <b class="wt-a${lineAmount(l) < 0 ? ' neg' : ''}">${yen(lineAmount(l))}</b>
     </div>`).join('');
-  return `<section class="wt-item" data-item="${it.id}">${head}${rows}</section>`;
+  const add = fixed ? '' : `<button type="button" class="wt-add" data-add aria-label="${esc(it.name)}に行を追加"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>行を追加</button>`;
+  return `<section class="wt-item" data-item="${it.id}">${head}${rows}${add}</section>`;
 }
 
 export function renderWedding(ctx) {
@@ -50,7 +51,7 @@ export function renderWedding(ctx) {
   const w = c.wedding;
   const view = ui.weddingView || 'items';
   const head = `
-  <div class="panel"><div class="summary">
+  <div class="panel wt-sum"><div class="summary">
     <div class="stat"><span class="k">予算</span><span class="v">${yen(w.budget)}</span></div>
     <div class="stat"><span class="k">見込み</span><span class="v ${w.left < 0 ? 'neg' : ''}" data-ws="cost">${yen(w.cost)}</span></div>
     <div class="stat"><span class="k">支払い済み</span><span class="v pos">${yen(w.paid)}</span></div>
@@ -71,8 +72,7 @@ export function renderWedding(ctx) {
   // 見積書から取り込んだ項目に明細がない（古い版で取り込んだ等）ときは、明細つきの取り込みを案内する
   const noLines = c.wItems.filter((x) => !x.it.auto && (x.it.est || String(x.it.id).startsWith('est-')) && !hasLines(x.it)).length;
   const notice = noLines ? `<div class="wt-notice"><p><b>${noLines}項目に明細（単価・数量）が入っていません。</b>今は項目の合計が1行で出ています。「明細つき」の見積書ファイルを取り込むと、PDFどおりの単価と数量が入ります（合計や支払いは変わりません）。</p><button class="btn" data-act="import-estimate">見積書を取り込む</button></div>` : '';
-  return head + notice + `<p class="hint muted tiny wt-hint">単価と数量を直接変えられます。項目名を押すと支払いや詳細を入力できます。</p>
-    <div class="wt">
+  return head + notice + `<div class="wt">
       <div class="wt-colhead"><span>内容</span><span>単価</span><span>数量</span><span>合計</span></div>
       ${items.map((x) => itemBlock(x, c.today)).join('')}
     </div>`;
@@ -84,7 +84,7 @@ const leftText = (left) => (left >= 0 ? `予算の残り ${yen(left)}` : `<span 
 // 入力中はその場で合計を計算して見せ、欄を離れたら保存する
 function readRows(sec) {
   const out = [];
-  for (const row of sec.querySelectorAll('.wt-row')) {
+  for (const row of sec.querySelectorAll('.wt-row:not(.wt-new)')) {
     const u = parseSigned(row.querySelector('.wt-u').value);
     const q = parseQty(row.querySelector('.wt-q').value);
     if (u === null || q === null) return null;
@@ -96,6 +96,19 @@ function linesFor(it, rows) {
   if (hasLines(it)) return it.lines.map((l, i) => ({ ...l, u: rows[i].u, q: rows[i].q }));
   return [{ n: it.name, u: rows[0].u, q: rows[0].q, note: '', svc: false }];
 }
+// 追加中の行（内容が入っているものだけ）
+function readDraft(row) {
+  const n = row.querySelector('.wt-nn').value.trim();
+  const u = parseSigned(row.querySelector('.wt-u').value);
+  const q = parseQty(row.querySelector('.wt-q').value);
+  return { n, u, q, ok: !!n && u !== null && q !== null };
+}
+const draftHTML = () => `<div class="wt-row wt-new">
+    <input class="wt-nn" data-inline maxlength="80" placeholder="内容を入力" aria-label="追加する行の内容" enterkeyhint="next" autocomplete="off">
+    <input class="wt-u" data-inline inputmode="numeric" placeholder="0" aria-label="追加する行の単価">
+    <input class="wt-q" data-inline inputmode="numeric" value="1" aria-label="追加する行の数量">
+    <b class="wt-a">¥0</b>
+  </div>`;
 export function initWeddingTable(app) {
   const main = document.querySelector('#main');
   const live = (sec) => {
@@ -103,15 +116,22 @@ export function initWeddingTable(app) {
     if (!rows) return;
     const db = app.ctx().db;
     const id = sec.dataset.item;
-    const wi = withAuto(db.weddingItems.map((it) => (it.id === id ? { ...it, lines: linesFor(it, rows), latest: null } : it)));
+    const drafts = [...sec.querySelectorAll('.wt-new')].map(readDraft).filter((d) => d.ok).map((d) => ({ n: d.n, u: d.u, q: d.q }));
+    const wi = withAuto(db.weddingItems.map((it) => (it.id === id ? { ...it, lines: [...linesFor(it, rows), ...drafts], latest: null } : it)));
     const c = compute({ ...db, weddingItems: wi }, todayISO());
     for (const x of c.wItems) { const el = main.querySelector(`[data-itot="${x.it.id}"]`); if (el) el.textContent = yen(x.c.cost); }
     const w = c.wedding;
     const set = (k, h) => { const el = main.querySelector(`[data-ws="${k}"]`); if (el) el.innerHTML = h; };
     set('cost', yen(w.cost)); set('unpaid', yen(w.unpaid)); set('left', leftText(w.left));
   };
+  main.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-add]'); if (!b) return;
+    b.insertAdjacentHTML('beforebegin', draftHTML());
+    b.previousElementSibling.querySelector('.wt-nn').focus();
+  });
   main.addEventListener('input', (e) => {
-    const t = e.target; if (!t.matches('.wt-u, .wt-q')) return;
+    const t = e.target; if (!t.matches('.wt-u, .wt-q, .wt-nn')) return;
+    if (t.matches('.wt-nn')) { live(t.closest('.wt-item')); return; }
     const v = t.matches('.wt-u') ? parseSigned(t.value) : parseQty(t.value);
     t.classList.toggle('bad', v === null);
     const row = t.closest('.wt-row');
@@ -121,9 +141,25 @@ export function initWeddingTable(app) {
     live(t.closest('.wt-item'));
   });
   main.addEventListener('change', (e) => {
-    const t = e.target; if (!t.matches('.wt-u, .wt-q')) return;
+    const t = e.target; if (!t.matches('.wt-u, .wt-q, .wt-nn')) return;
     const sec = t.closest('.wt-item'); const rows = readRows(sec);
     if (!rows) return;
+    const draft = t.closest('.wt-new');
+    if (draft) {
+      // 内容が入ったら行として保存し、以降は普通の行として扱う
+      const d = readDraft(draft);
+      if (!d.ok) return;
+      const cur = app.store.get('weddingItems', sec.dataset.item);
+      if (!cur) return;
+      const svc = hasLines(cur) && cur.lines.some((l) => l.svc);
+      const lines = [...linesFor(cur, rows), { n: d.n, u: d.u, q: d.q, note: '', svc }];
+      app.store.transact((tx) => tx.patch('weddingItems', cur.id, linesPatch(cur, lines, todayISO())), { label: '行の追加' });
+      draft.classList.remove('wt-new');
+      const nm = document.createElement('span'); nm.className = 'wt-n'; nm.textContent = d.n;
+      draft.querySelector('.wt-nn').replaceWith(nm);
+      if (t.matches('.wt-u')) t.value = fmtU(d.u);
+      return;
+    }
     if (t.matches('.wt-u')) t.value = fmtU(parseSigned(t.value));
     const cur = app.store.get('weddingItems', sec.dataset.item);
     if (!cur) return;

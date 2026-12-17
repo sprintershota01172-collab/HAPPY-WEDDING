@@ -402,7 +402,7 @@ details.more[open] > summary { margin-bottom: var(--s2); }
 .wt-notice .btn { width: 100%; }
 
 /* キーボード表示中は下のタブと＋ボタンを隠し、入力欄を見える範囲に残す */
-.k-kb .tabs, .k-kb .fab { display: none; }
+.k-kb .fab { display: none; }
 .g-add { margin-top: var(--s3); }
 .g-add .btn { flex: 1; }
 

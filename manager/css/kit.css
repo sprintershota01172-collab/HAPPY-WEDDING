@@ -7,12 +7,14 @@ body.k-lock { position: fixed; inset: 0; -webkit-text-size-adjust: 100%; -webkit
 
 /* 画面全体。grid-template-rows をアプリ側で決め、主役の行は minmax(0, 1fr) にする */
 .k-app {
-  position: absolute; inset: 0 0 auto; height: calc(100dvh - var(--kb, 0px)); display: grid; overflow: hidden;
+  position: absolute; inset: 0 0 auto; height: 100dvh; display: grid; overflow: hidden;
   padding-top: env(safe-area-inset-top, 0px);
   padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px);
 }
 .k-bottom { padding-bottom: env(safe-area-inset-bottom, 0px); }
 .k-scroll { min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+/* キーボード表示中は、画面の高さを変えずに下へ余白を足す（キーボードの裏まで中身をスクロールできるように） */
+.k-kb .k-scroll::after { content: ""; display: block; height: var(--kb, 0px); }
 
 /* 見た目を変えずに押せる範囲を44px以上へ */
 .k-hit { position: relative; }

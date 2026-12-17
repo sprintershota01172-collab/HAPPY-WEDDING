@@ -5,7 +5,7 @@ import { WEDDING_CATS, TRIP_CATS, TRIP_BOOKING_CATS, OWNERS, SIDES, RELS, RSVP, 
 import { weddingItemCalc, tripItemCalc, paymentJPY } from './calc.js';
 import { newId } from './store.js';
 import { linesSum, hasLines, autoAmounts } from './lines.js';
-import { priceLogHTML } from './pricelog.js';
+import { priceLogHTML, pendingEntry } from './pricelog.js';
 import { prepareFile, putBlob, getBlob, delBlob, blobToDataURL, dataURLToBlob } from './files.js';
 
 let A = null;
@@ -253,7 +253,7 @@ export function editWeddingItem(id, preset = {}) {
     html: `${id ? money + detail + info : info + money + detail}
       ${id ? fs('支払い', `${itemPayments(id)}<div class="btn-row"><button type="button" class="btn" data-act="item-pay" data-id="${id}" data-mode="paid">支払いを記録</button><button type="button" class="btn ghost" data-act="item-pay" data-id="${id}" data-mode="planned">支払い予定を追加</button></div>`) : ''}
       ${fs('添付', filesBlock('weddingItems', id))}
-      ${id ? fs('変更履歴', priceLogHTML(db.priceLog || [], { itemId: id, myDev: A.ctx().dev, empty: '<p class="tiny muted">まだ変更はありません。単価や数量を変えると、ここに残ります。</p>' })) : ''}
+      ${id ? fs('変更履歴', priceLogHTML(db.priceLog || [], { itemId: id, myDev: A.ctx().dev, pending: pendingEntry(S()), empty: '<p class="tiny muted">まだ記録はありません。単価や数量を変えて「変更完了」を押すと、ここに残ります。</p>' })) : ''}
       ${id ? `<div class="danger-zone"><button type="button" class="btn ghost" data-act="split-item" data-col="weddingItems" data-id="${id}">内訳に分ける</button><button type="button" class="btn danger" data-act="delete-witem" data-id="${id}">削除</button></div>` : ''}`,
     focus: id ? null : '[data-k="name"]',
     noEnter: true,

@@ -5,7 +5,6 @@ import { withAuto } from './store.js';
 import { lineAmount, linesSum, hasLines } from './lines.js';
 
 const has = (v) => v !== null && v !== undefined && v !== '';
-const MERGE_MS = 3 * 60 * 1000; // 同じ項目を続けて直したときは1件にまとめる
 
 // 項目の見積もり額（確定 → 自動計算 → 明細 → 最新 → 当初）
 function estOf(it) {
@@ -50,7 +49,15 @@ export function buildEntry(before, after, meta) {
   return { ...meta, items, svc: [before.svc, after.svc], tax: [before.tax, after.tax], all: [before.all, after.all] };
 }
 
-// store.transact を包み、見積もりが変わったときだけ履歴を書く
+// 変更の記録は「変更完了」を押したときだけ。
+// 最初に見積もりが変わったときの状態（基準）を端末に覚えておき、完了で基準→今の差を1件として残す
+const BASE_KEY = 'hwm_price_base_v1';
+const toJSON = (st) => ({ map: [...st.map], svc: st.svc, tax: st.tax, all: st.all });
+const fromJSON = (o) => ({ map: new Map(o.map), svc: o.svc, tax: o.tax, all: o.all });
+function loadBase(store) { try { const o = JSON.parse(store.storage.get(BASE_KEY) || 'null'); return o && o.state ? { state: fromJSON(o.state), ids: o.ids || [], at: o.at } : null; } catch { return null; } }
+function saveBase(store, b) { store.storage.set(BASE_KEY, b ? JSON.stringify({ state: toJSON(b.state), ids: b.ids, at: b.at }) : 'null'); }
+
+// store.transact を包み、見積もりが変わったら基準と変えた項目を覚える（履歴にはまだ書かない）
 export function installPriceLog(store) {
   const orig = store.transact.bind(store);
   let depth = 0;
@@ -59,31 +66,44 @@ export function installPriceLog(store) {
     const before = priceState(store);
     depth++;
     try {
-      return orig((tx) => {
-        fn(tx);
-        const after = priceState(store);
-        const e = buildEntry(before, after, { at: new Date().toISOString(), dev: store.deviceId, src: info.label || '' });
-        if (e) writeEntry(store, tx, e);
-      }, info);
+      const r = orig(fn, info);
+      const e = buildEntry(before, priceState(store), {});
+      if (e) {
+        const b = loadBase(store) || { state: before, ids: [], at: new Date().toISOString() };
+        b.ids = [...new Set([...b.ids, ...e.items.map((i) => i.id)])];
+        saveBase(store, b);
+        store.emit({ source: 'pricelog' });
+      }
+      return r;
     } finally { depth--; }
   };
 }
 
-function writeEntry(store, tx, e) {
-  // 直前の自分の履歴と同じ項目なら、変更前を残したまま変更後だけ差し替える
-  const last = store.list('priceLog').sort((x, y) => (x.at < y.at ? 1 : -1))[0];
-  const key = (x) => x.items.map((i) => i.id).sort().join(',');
-  if (last && last.dev === e.dev && Date.parse(e.at) - Date.parse(last.at) < MERGE_MS && key(last) === key(e) && !e.items.some((i) => i.added || i.removed) && !last.items.some((i) => i.added || i.removed)) {
-    const items = last.items.map((li) => {
-      const ni = e.items.find((i) => i.id === li.id);
-      return li.auto ? { ...li, ra: ni.ra, ca: ni.ca } : { ...li, to: ni.to, ca: ni.ca, fixed: li.fixed || ni.fixed };
-    }).filter((i) => (i.auto ? i.rb !== i.ra || i.cb !== i.ca : i.cb !== i.ca || !sameLines(i.from, i.to)));
-    const merged = { items, svc: [last.svc[0], e.svc[1]], tax: [last.tax[0], e.tax[1]], all: [last.all[0], e.all[1]], at: e.at, src: last.src === e.src ? e.src : '明細の変更' };
-    // 元に戻した（差がなくなった）ときは履歴ごと消す
-    if (!items.length) tx.remove('priceLog', last.id); else tx.patch('priceLog', last.id, merged);
-    return;
-  }
-  tx.put('priceLog', e);
+// まだ履歴に残していない変更（基準→今）。差がなければ null
+export function pendingEntry(store) {
+  const b = loadBase(store);
+  if (!b) return null;
+  const e = buildEntry(b.state, priceState(store), { at: new Date().toISOString(), dev: store.deviceId, src: '変更' });
+  if (!e) return null;
+  // 同期で届いたもう1台の変更は混ぜない（この端末で変えた項目だけ）
+  e.items = e.items.filter((i) => b.ids.includes(i.id));
+  return e.items.length ? e : null;
+}
+
+// 「変更完了」：今までの変更を1件の履歴にして、基準を消す
+export function commitPriceLog(store) {
+  const e = pendingEntry(store);
+  saveBase(store, null);
+  if (e) store.transact((t) => t.put('priceLog', e), { label: '変更履歴', noLog: true });
+  else store.emit({ source: 'pricelog' });
+  return e;
+}
+
+// 下の帯に出す一言
+export function pendingSummary(e) {
+  const n = e.items.length;
+  const d = e.all[1] - e.all[0];
+  return `${esc(e.items[0].name)}${n > 1 ? ` ほか${n - 1}項目` : ''}・合計 ${d === 0 ? '±0' : (d > 0 ? '+' : '−') + yen(Math.abs(d))}`;
 }
 
 // ---------- 行の差分 ----------
@@ -158,10 +178,11 @@ function entryHTML(e, { itemId, myDev }) {
 }
 
 // 履歴の一覧（itemId を渡すとその項目だけ）
-export function priceLogHTML(entries, { itemId = null, myDev = null, empty = '' } = {}) {
+export function priceLogHTML(entries, { itemId = null, myDev = null, empty = '', pending = null } = {}) {
   const list = entries.filter((e) => !itemId || e.items.some((i) => i.id === itemId)).sort((a, b) => (a.at < b.at ? 1 : -1));
-  if (!list.length) return empty;
-  let out = ''; let day = '';
+  const pend = pending && (!itemId || pending.items.some((i) => i.id === itemId)) ? `<div class="lg-day lg-pend-h">未記録の変更（「変更完了」を押すと履歴に残ります）</div><div class="lg-pend">${entryHTML(pending, { itemId, myDev })}</div>` : '';
+  if (!list.length) return pend ? `<div class="lg-list">${pend}</div>` : empty;
+  let out = pend; let day = '';
   for (const e of list) {
     const d = localDate(e.at);
     if (d !== day) { out += `<div class="lg-day">${dateHead(e.at)}</div>`; day = d; }

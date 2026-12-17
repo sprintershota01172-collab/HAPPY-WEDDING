@@ -12,8 +12,8 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" type="image/png" href="./icon-192.png">
 <link rel="apple-touch-icon" href="./icon-180.png">
-<link rel="stylesheet" href="./css/kit.css?v=12">
-<link rel="stylesheet" href="./css/app.css?v=12">
+<link rel="stylesheet" href="./css/kit.css?v=13">
+<link rel="stylesheet" href="./css/app.css?v=13">
 <title>WEDDING &amp; HONEYMOON MANAGER</title>
 </head>
 <body class="k-lock">
@@ -28,6 +28,7 @@
     </div>
   </header>
   <main class="main k-scroll" id="main" tabindex="-1"></main>
+  <div class="pend" id="pend" hidden><div class="pend-t"><b>未記録の変更</b><span id="pend-s"></span></div><button class="btn" id="pend-btn" data-act="commit-log">変更完了</button></div>
   <nav class="tabs k-bottom" aria-label="メインメニュー">
     <button data-tab="home" aria-current="page"><svg viewBox="0 0 24 24"><path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z"/></svg><span>ホーム</span></button>
     <button data-tab="wedding"><svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg><span>結婚式</span></button>
@@ -49,7 +50,7 @@
 </section>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div id="print-root" class="print-root"></div>
-<script src="./js/kit.js?v=12"></script>
-<script type="module" src="./js/app.js?v=12"></script>
+<script src="./js/kit.js?v=13"></script>
+<script type="module" src="./js/app.js?v=13"></script>
 </body>
 </html>

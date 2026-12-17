@@ -4,7 +4,7 @@ import { WEDDING_CATS, fmtDate, daysBetween, todayISO } from '../model.js';
 import { compute } from '../calc.js';
 import { withAuto } from '../store.js';
 import { lineAmount, hasLines, linesPatch, parseSigned, parseQty } from '../lines.js';
-import { priceLogHTML } from '../pricelog.js';
+import { priceLogHTML, pendingEntry } from '../pricelog.js';
 
 export function summaryBar(cost, paid, budget) {
   const max = Math.max(cost, budget, 1);
@@ -67,7 +67,7 @@ export function renderWedding(ctx) {
   }
 
   if (view === 'compare') return head + compareView(c);
-  if (view === 'log') return head + priceLogHTML(ctx.db.priceLog || [], { myDev: ctx.dev, empty: '<div class="empty"><p>まだ変更はありません。費用項目で単価や数量を変えると、日時・変更内容・金額の内訳がここに残ります。</p></div>' });
+  if (view === 'log') return head + priceLogHTML(ctx.db.priceLog || [], { myDev: ctx.dev, pending: ctx.store ? pendingEntry(ctx.store) : null, empty: '<div class="empty"><p>まだ変更はありません。費用項目で単価や数量を変えたあと、下に出る「変更完了」を押すと、日時・変更内容・金額の内訳がここに残ります。</p></div>' });
 
   const order = (x) => (x.it.auto ? 999 : WEDDING_CATS.includes(x.it.cat) ? WEDDING_CATS.indexOf(x.it.cat) : 900);
   const items = c.wItems.slice().sort((a, b) => order(a) - order(b));

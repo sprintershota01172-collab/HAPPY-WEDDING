@@ -17,7 +17,7 @@ import { isEstimate, planEstimate, applyEstimate } from './estimate.js';
 import { newId } from './store.js';
 import { yen } from './money.js';
 import { APP_VERSION } from './version.js';
-import { installPriceLog } from './pricelog.js';
+import { installPriceLog, pendingEntry, pendingSummary, commitPriceLog } from './pricelog.js';
 
 const PREFS_KEY = 'hwm_prefs_v1';
 const SYNC_KEY = 'hwm_sync_v1';
@@ -33,7 +33,7 @@ installPriceLog(store);
 const ui = { tab: prefs.tab || 'home', weddingView: 'items', tripView: 'booking', guestFilter: 'all' };
 let cache = null;
 function ctx() {
-  if (!cache) { const db = snapshot(store); cache = { db, c: compute(db, todayISO()), ui, today: todayISO(), dev: prefs.deviceId }; }
+  if (!cache) { const db = snapshot(store); cache = { db, c: compute(db, todayISO()), ui, today: todayISO(), dev: prefs.deviceId, store }; }
   return cache;
 }
 
@@ -120,9 +120,18 @@ function render() {
     $('#fab-label').textContent = ui.tab === 'trip' ? (tv === 'booking' ? '予約費用' : '現地支出') : FAB[ui.tab];
     if (scrollPos[ui.tab] != null) main.scrollTop = scrollPos[ui.tab];
     refreshSheet();
+    updatePend();
   });
 }
-store.onChange(() => { cache = null; render(); });
+// 見積もりを変えたあと「変更完了」を押すまで、画面の下に帯を出す（一覧の入力中も更新する）
+function updatePend() {
+  const e = ui.tab === 'wedding' ? pendingEntry(store) : null;
+  const bar = $('#pend');
+  bar.hidden = !e;
+  $('#app').classList.toggle('has-pend', !!e);
+  if (e) $('#pend-s').innerHTML = pendingSummary(e);
+}
+store.onChange(() => { cache = null; updatePend(); render(); });
 $('#main').addEventListener('focusout', () => setTimeout(() => { if (renderPending && !editingInline()) { renderPending = false; render(); } }, 0));
 $('#main').addEventListener('scroll', (e) => { scrollPos[ui.tab] = e.target.scrollTop; }, { passive: true });
 
@@ -146,6 +155,12 @@ const ACT = {
   'explain-need': () => go('funds'),
   'open-warning': (d) => { if (d.kind === 'negative') F.editAccount(d.id); else if (d.kind === 'rate') { const p = store.get('payments', d.id); const it = store.get('tripItems', d.id); F.editRate((p || it)?.cur); } else if (store.get('weddingItems', d.id)) F.editWeddingItem(d.id); else if (store.get('tripItems', d.id)) F.editTripItem(d.id); },
   'wview': (d) => { ui.weddingView = d.v; render(); },
+  'commit-log': () => {
+    // 入力中の欄があれば先に確定させてから記録する
+    const a = document.activeElement; if (a?.closest?.('#main [data-inline]')) a.blur();
+    const e = commitPriceLog(store);
+    toast(e ? '変更履歴に残しました' : '記録する変更はありません');
+  },
   'tview': (d) => { ui.tripView = d.v; render(); },
   'gfilter': (d) => { ui.guestFilter = d.v; render(); },
   // 結婚式

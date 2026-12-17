@@ -341,3 +341,16 @@ test('変更履歴: 変更しただけでは残らず、「変更完了」で日
   assert.deepEqual(lineDiff([{ n: 'A', u: 1, q: 1 }], [{ n: 'A', u: 1, q: 1 }, { n: 'B', u: 2, q: 1 }]).map((x) => x.kind + x.n), ['addB']);
   assert.deepEqual(lineDiff([{ n: 'A', u: 1, q: 1 }, { n: 'B', u: 2, q: 1 }], [{ n: 'B', u: 2, q: 1 }]).map((x) => x.kind + x.n), ['delA']);
 });
+
+test('変更履歴: 自動で残っていた古い履歴だけを消し、「変更完了」で残したものは残す', async () => {
+  const { purgeAutoLogs } = await import('../js/pricelog.js');
+  const s = newStore();
+  s.transact((t) => {
+    t.put('priceLog', { id: 'a', at: '2026-12-17T05:00:00Z', src: '単価・数量', items: [], svc: [0, 0], tax: [0, 0], all: [0, 0] });
+    t.put('priceLog', { id: 'b', at: '2026-12-17T05:01:00Z', src: '見積もりの取り込み', items: [], svc: [0, 0], tax: [0, 0], all: [0, 0] });
+    t.put('priceLog', { id: 'c', at: '2026-12-17T06:00:00Z', src: '変更', items: [], svc: [0, 0], tax: [0, 0], all: [0, 0] });
+  });
+  assert.equal(purgeAutoLogs(s), 2);
+  assert.deepEqual(s.list('priceLog').map((e) => e.id), ['c']);
+  assert.equal(purgeAutoLogs(s), 0);
+});

@@ -190,3 +190,10 @@ export function priceLogHTML(entries, { itemId = null, myDev = null, empty = '',
   }
   return `<div class="lg-list">${out}</div>`;
 }
+
+// 1.9.0 で変更のたびに自動で残っていた履歴を消す（「変更完了」で残したものは src が「変更」）
+export function purgeAutoLogs(store) {
+  const old = store.list('priceLog').filter((e) => e.src !== '変更');
+  if (old.length) store.transact((t) => old.forEach((e) => t.remove('priceLog', e.id)), { label: '変更履歴の整理', noLog: true });
+  return old.length;
+}

@@ -17,7 +17,7 @@ import { isEstimate, planEstimate, applyEstimate } from './estimate.js';
 import { newId } from './store.js';
 import { yen } from './money.js';
 import { APP_VERSION } from './version.js';
-import { installPriceLog, pendingEntry, pendingSummary, commitPriceLog } from './pricelog.js';
+import { installPriceLog, pendingEntry, pendingSummary, commitPriceLog, purgeAutoLogs } from './pricelog.js';
 
 const PREFS_KEY = 'hwm_prefs_v1';
 const SYNC_KEY = 'hwm_sync_v1';
@@ -30,6 +30,7 @@ savePrefs();
 
 const store = new Store({ storage: ls, deviceId: prefs.deviceId });
 installPriceLog(store);
+purgeAutoLogs(store);
 const ui = { tab: prefs.tab || 'home', weddingView: 'items', tripView: 'booking', guestFilter: 'all' };
 let cache = null;
 function ctx() {
@@ -131,7 +132,7 @@ function updatePend() {
   $('#app').classList.toggle('has-pend', !!e);
   if (e) $('#pend-s').innerHTML = pendingSummary(e);
 }
-store.onChange(() => { cache = null; updatePend(); render(); });
+store.onChange((info) => { if (info?.source === 'remote' || info?.source === 'import') purgeAutoLogs(store); cache = null; updatePend(); render(); });
 $('#main').addEventListener('focusout', () => setTimeout(() => { if (renderPending && !editingInline()) { renderPending = false; render(); } }, 0));
 $('#main').addEventListener('scroll', (e) => { scrollPos[ui.tab] = e.target.scrollTop; }, { passive: true });
 

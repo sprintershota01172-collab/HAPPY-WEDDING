@@ -50,15 +50,37 @@
   function viewport() {
     const vv = window.visualViewport, root = document.documentElement;
     if (!vv) return;
+    let wasOpen = false;
     const update = () => {
       const zoomed = vv.scale > 1.01;              // 拡大中は利用者の操作を邪魔しない
       const kb = zoomed ? 0 : Math.max(0, window.innerHeight - vv.height);
-      root.style.setProperty('--kb', (kb > 80 ? kb : 0) + 'px');
+      const open = kb > 80;
+      root.style.setProperty('--kb', (open ? kb : 0) + 'px');
+      root.classList.toggle('k-kb', open);         // キーボード表示中（画面をその分縮める）
       if (!zoomed && (window.scrollY || vv.offsetTop > 0)) window.scrollTo(0, 0);
+      if (open && !wasOpen) setTimeout(reveal, 60);
+      wasOpen = open;
     };
     vv.addEventListener('resize', update);
     vv.addEventListener('scroll', update);
+    // 入力欄を押したら、キーボードが出たあとで見える位置までスクロールする
+    document.addEventListener('focusin', (e) => { if (e.target.matches('input, textarea, select')) setTimeout(reveal, 320); });
     update();
+  }
+
+  // 入力中の欄がキーボードや上の見出しに隠れていたら、スクロールして見える範囲の中ほどに出す
+  function reveal() {
+    const el = document.activeElement;
+    if (!el || !el.matches('input, textarea, select')) return;
+    let sc = el.parentElement;
+    while (sc && !(sc.scrollHeight > sc.clientHeight && /(auto|scroll)/.test(getComputedStyle(sc).overflowY))) sc = sc.parentElement;
+    if (!sc) return;
+    const vv = window.visualViewport;
+    const visBottom = Math.min(sc.getBoundingClientRect().bottom, vv ? vv.height : window.innerHeight) - 12;
+    const visTop = sc.getBoundingClientRect().top + 44;  // 上に固定された見出しの分
+    const r = el.getBoundingClientRect();
+    if (r.top >= visTop && r.bottom <= visBottom) return;
+    sc.scrollTop += r.top - (visTop + (visBottom - visTop - r.height) / 2);
   }
 
   function sheet(target, { scrim, app, onClose } = {}) {
@@ -173,5 +195,5 @@
     clearTimeout(timer); timer = setTimeout(hideUndo, ms);
   }
 
-  window.Kit = { viewport, sheet, pager, swipeRow, undo };
+  window.Kit = { viewport, reveal, sheet, pager, swipeRow, undo };
 })();

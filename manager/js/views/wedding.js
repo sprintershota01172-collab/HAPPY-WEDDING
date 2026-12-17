@@ -124,6 +124,8 @@ export function initWeddingTable(app) {
     const set = (k, h) => { const el = main.querySelector(`[data-ws="${k}"]`); if (el) el.innerHTML = h; };
     set('cost', yen(w.cost)); set('unpaid', yen(w.unpaid)); set('left', leftText(w.left));
   };
+  // 単価・数量の欄を押したら中身を選び、打った数字で置き換わるようにする
+  main.addEventListener('focusin', (e) => { const t = e.target; if (t.matches('.wt-u, .wt-q')) setTimeout(() => { if (document.activeElement === t) t.select(); }, 0); });
   main.addEventListener('click', (e) => {
     const b = e.target.closest('[data-add]'); if (!b) return;
     b.insertAdjacentHTML('beforebegin', draftHTML());

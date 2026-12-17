@@ -209,8 +209,8 @@ button.stat:active { background: var(--surface); }
 
 /* ---------- シート ---------- */
 .scrim { background: rgba(16, 28, 22, .38); z-index: 20; }
-.sheet { z-index: 21; background: var(--page); border-radius: var(--r-l) var(--r-l) 0 0; box-shadow: 0 -8px 30px rgba(0, 0, 0, .14); max-height: calc(100dvh - var(--kb, 0px) - 40px); }
-.sheet.tall { height: calc(100dvh - var(--kb, 0px) - 40px); }
+.sheet { z-index: 21; background: var(--page); border-radius: var(--r-l) var(--r-l) 0 0; box-shadow: 0 -8px 30px rgba(0, 0, 0, .14); max-height: calc(100dvh - 40px); }
+.sheet.tall { height: calc(100dvh - 40px); }
 .grab { display: grid; place-items: center; height: 18px; }
 .grab span { width: 36px; height: 5px; border-radius: 3px; background: var(--surface-2); }
 .sheet-head { background: var(--bg); display: grid; grid-template-columns: 96px 1fr 96px; align-items: center; padding: 0 var(--s2) var(--s1); border-bottom: 1px solid var(--line); }
@@ -400,3 +400,6 @@ details.more[open] > summary { margin-bottom: var(--s2); }
 .wt-notice { background: var(--unpaid-soft); border-radius: 12px; padding: var(--s3); margin-bottom: var(--s3); font-size: var(--fs-sub); line-height: 1.5; }
 .wt-notice p { margin: 0 0 var(--s2); }
 .wt-notice .btn { width: 100%; }
+
+/* キーボード表示中は下のタブと＋ボタンを隠し、入力欄を見える範囲に残す */
+.k-kb .tabs, .k-kb .fab { display: none; }

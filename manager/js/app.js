@@ -177,6 +177,7 @@ const ACT = {
   'unreceive-gift': (d) => F.unreceiveGift(d.id),
   'receive-mode': () => F.receiveMode(),
   'bulk-guests': () => F.bulkGuests(),
+  'add-received-gift': () => F.addReceivedGift(),
   // 資金
   'add-account': () => F.editAccount(null),
   'edit-account': (d) => F.editAccount(d.id),

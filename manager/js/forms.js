@@ -611,12 +611,12 @@ const G_FIELDS = () => [
   { k: 'name', t: 'text', label: 'ゲスト名（連名・家族名も可）', req: true, full: true, ph: '例 佐藤 健／田中家' },
   { k: 'side', t: 'chips', label: '招待側', opts: opts(SIDES) },
   { k: 'rel', t: 'chips', label: '関係', opts: opts(RELS) },
+  { k: 'received', t: 'toggle', label: 'ご祝儀をもう受け取った', full: true, hint: 'オンにすると、予想額ではなく受け取った金額で集計します' },
+  { k: 'actual', t: 'amount', label: '受け取った金額', show: 'received=true', req: true },
+  { k: 'expected', t: 'amount', label: 'ご祝儀の予想額', show: 'received!=true' },
   { k: 'count', t: 'number', label: '出席人数', hint: '家族単位なら人数' },
-  { k: 'expected', t: 'amount', label: 'ご祝儀の予想額' },
   { k: 'rsvp', t: 'chips', label: '出欠', opts: opts(RSVP) },
   { k: 'invite', t: 'chips', label: '招待状', opts: opts(INVITE) },
-  { k: 'received', t: 'toggle', label: 'ご祝儀を受け取った', full: true },
-  { k: 'actual', t: 'amount', label: '実際の受取額', show: 'received=true', req: true },
   { k: 'recvDate', t: 'date', label: '受取日', show: 'received=true' },
   { k: 'accountId', t: 'select', label: '預け先', show: 'received=true', full: true, opts: accountOpts({ withNone: false }), hint: '受け取ったご祝儀はこの口座の残高に入ります' },
   { k: 'memo', t: 'textarea', label: 'メモ', more: true },
@@ -636,8 +636,8 @@ export function editGuest(id) {
       const r = validate(root, G_FIELDS(), (v) => (v.received && !v.accountId ? { accountId: '預け先を選んでください' } : null));
       if (!r.ok) return false;
       const v = r.v;
-      const out = { ...v, count: Math.max(1, v.count || 1), expected: v.expected ?? 0, actual: v.received ? v.actual : null, recvDate: v.received ? v.recvDate || todayISO() : '', accountId: v.received ? v.accountId : '' };
-      A.prefs.lastGuest = { side: v.side, rel: v.rel, expected: v.expected }; A.savePrefs();
+      const out = { ...v, count: Math.max(1, v.count || 1), expected: v.expected ?? (id ? S().get('guests', id).expected : null) ?? (v.received ? v.actual : 0), actual: v.received ? v.actual : null, recvDate: v.received ? v.recvDate || todayISO() : '', accountId: v.received ? v.accountId : '' };
+      A.prefs.lastGuest = { side: v.side, rel: v.rel, expected: v.expected ?? A.prefs.lastGuest?.expected }; A.savePrefs();
       if (id) { S().patch('guests', id, out, { label: 'ゲスト' }); toast('保存しました'); return true; }
       S().put('guests', { id: newId(), ...out }, { label: 'ゲスト' });
       toast(`${v.name}さんを追加しました`);
@@ -649,9 +649,9 @@ export function editGuest(id) {
 export function deleteGuest(id) { deleteWithUndo('ゲスト', [['guests', id]]); }
 
 const PRESETS = [10000, 20000, 30000, 50000, 70000, 100000, 150000, 200000];
-function receiveHTML(g) {
-  return `<div class="note" style="margin-bottom:12px"><b>${esc(g.name)}</b>${g.count > 1 ? `（${g.count}名）` : ''}・${SIDES[g.side] || ''}・${RELS[g.rel] || ''}<br>予想額 ${yen(g.expected || 0)}</div>
-  <div class="form"><div class="fgrid">
+function receiveHTML(g, { intro = true } = {}) {
+  return `${intro ? `<div class="note" style="margin-bottom:12px"><b>${esc(g.name)}</b>${g.count > 1 ? `（${g.count}名）` : ''}・${SIDES[g.side] || ''}・${RELS[g.rel] || ''}<br>予想額 ${yen(g.expected || 0)}</div>` : ''}
+  <div class="form"><div class="fgrid"${intro ? '' : ' style="margin-top:12px"'}>
     <div class="field full"><label for="f-actual">実際の受取額</label><input id="f-actual" data-k="actual" inputmode="decimal" enterkeyhint="done" class="amount" autocomplete="off" value="${g.received ? Number(g.actual).toLocaleString('ja-JP') : ''}" placeholder="${esc((g.expected || 30000).toLocaleString('ja-JP'))}"><span class="err" data-err="actual" hidden></span></div>
     <div class="field full"><div class="keypad">${PRESETS.map((v) => `<button type="button" data-preset="${v}">${v / 10000}万</button>`).join('')}</div></div>
     <div class="field"><label for="f-recvDate">受取日</label><input type="date" id="f-recvDate" data-k="recvDate" value="${esc(g.recvDate || A.ctx().db.settings.weddingDate || todayISO())}"><span class="err" data-err="recvDate" hidden></span></div>
@@ -670,6 +670,36 @@ export function receiveGift(id) {
       S().patch('guests', id, { received: true, actual: r.v.actual, recvDate: r.v.recvDate, accountId: r.v.accountId, rsvp: g.rsvp === 'pending' ? 'yes' : g.rsvp }, { label: 'ご祝儀' });
       toast(`${g.name}さん ${yen(r.v.actual)} を受取済みにしました`);
       return true;
+    },
+  });
+}
+// 受け取ったご祝儀をそのまま登録する（招待リストに同じ名前の未受取ゲストがいれば、その人の受取として記録）
+const RG_FIELDS = () => [
+  { k: 'name', t: 'text', label: 'いただいた方（連名・家族名も可）', req: true, full: true, ph: '例 佐藤 健／田中家' },
+  { k: 'side', t: 'chips', label: '新郎側・新婦側', opts: opts(SIDES) },
+  { k: 'rel', t: 'chips', label: '関係', opts: opts(RELS) },
+];
+export function addReceivedGift() {
+  const last = A.prefs.lastGuest || {};
+  const v0 = { side: last.side || 'groom', rel: last.rel || 'friend' };
+  const g0 = { name: '', count: 1, expected: 0, recvDate: todayISO(), accountId: handAccount() };
+  openSheet({
+    title: '受け取ったご祝儀を登録',
+    html: fieldsHTML(RG_FIELDS(), v0) + receiveHTML(g0, { intro: false }) + '<p class="hint muted tiny" style="margin-top:8px">招待リストに同じ名前の方がいれば、その方の受取として記録します。保存すると次の入力に進みます。</p>',
+    focus: '[data-k="name"]', onMount: bindPresets, saveLabel: '登録',
+    onSave: (root) => {
+      const r = validate(root, [...RG_FIELDS(), ...R_FIELDS]); // 1回で確かめる（2回に分けると先のエラー表示が消える）
+      if (!r.ok) return false;
+      const a = r;
+      const name = a.v.name.trim();
+      const same = S().list('guests').find((g) => !g.received && g.name.replace(/\s/g, '') === name.replace(/\s/g, ''));
+      const recv = { received: true, actual: r.v.actual, recvDate: r.v.recvDate, accountId: r.v.accountId };
+      if (same) S().patch('guests', same.id, { ...recv, rsvp: same.rsvp === 'pending' ? 'yes' : same.rsvp }, { label: 'ご祝儀' });
+      else S().put('guests', { id: newId(), name, side: a.v.side, rel: a.v.rel, count: 1, expected: r.v.actual, rsvp: 'pending', invite: 'none', memo: '', ...recv }, { label: 'ご祝儀' });
+      A.prefs.lastGuest = { ...last, side: a.v.side, rel: a.v.rel }; A.savePrefs();
+      toast(`${name}さん ${yen(r.v.actual)} を登録しました${same ? '（招待リストの方の受取として記録）' : ''}`);
+      setTimeout(addReceivedGift, 20);
+      return false;
     },
   });
 }
@@ -705,21 +735,27 @@ export function bulkGuests() {
     { k: 'names', t: 'textarea', label: '名前（1行に1組。「名前,金額,人数」も可）', req: true, ph: '佐藤 健\n田中家,100000,3\n鈴木 花子,30000' },
     { k: 'side', t: 'chips', label: '招待側', opts: opts(SIDES) },
     { k: 'rel', t: 'chips', label: '関係', opts: opts(RELS) },
-    { k: 'expected', t: 'amount', label: '予想額（金額を書かなかった人）' },
+    { k: 'received', t: 'toggle', label: 'もう受け取ったご祝儀として登録', full: true, hint: '書いた金額を受取額にします' },
+    { k: 'expected', t: 'amount', label: '予想額（金額を書かなかった人）', show: 'received!=true' },
+    { k: 'recvDate', t: 'date', label: '受取日', show: 'received=true' },
+    { k: 'accountId', t: 'select', label: '預け先', show: 'received=true', full: true, opts: accountOpts({ withNone: false }) },
   ];
   openSheet({
-    title: '名前をまとめて追加', html: fieldsHTML(fields, { side: 'groom', rel: 'friend', expected: 30000 }), focus: '[data-k="names"]', saveLabel: '追加', noEnter: true,
+    title: '名前をまとめて追加', html: fieldsHTML(fields, { side: 'groom', rel: 'friend', expected: 30000, received: false, recvDate: todayISO(), accountId: handAccount() }), focus: '[data-k="names"]', saveLabel: '追加', noEnter: true,
     onSave: (root) => {
       const r = validate(root, fields); if (!r.ok) return false;
       const rows = r.v.names.split(/\n/).map((l) => l.trim()).filter(Boolean);
-      const bad = [];
+      const bad = []; const missing = [];
       const recs = rows.map((line, n) => {
         const [name, amt, cnt] = line.split(/[,，、\t]/).map((s) => s.trim());
         const e = amt ? parseAmount(amt) : r.v.expected ?? 0;
         if (amt && e === null) bad.push(n + 1);
-        return { id: newId(), name, side: r.v.side, rel: r.v.rel, count: Math.max(1, parseAmount(cnt || '1') || 1), expected: e ?? 0, actual: null, received: false, rsvp: 'pending', invite: 'none', recvDate: '', accountId: '', memo: '' };
+        if (r.v.received && !amt) missing.push(n + 1);
+        const base = { id: newId(), name, side: r.v.side, rel: r.v.rel, count: Math.max(1, parseAmount(cnt || '1') || 1), expected: e ?? 0, rsvp: 'pending', invite: 'none', memo: '' };
+        return r.v.received ? { ...base, received: true, actual: e ?? 0, recvDate: r.v.recvDate || todayISO(), accountId: r.v.accountId } : { ...base, actual: null, received: false, recvDate: '', accountId: '' };
       });
       if (bad.length) { validate(root, fields, () => ({ names: `${bad.join('・')}行目の金額が読めません` })); return false; }
+      if (missing.length) { validate(root, fields, () => ({ names: `${missing.join('・')}行目に受取額を「名前,金額」の形で書いてください` })); return false; }
       S().transact((t) => recs.forEach((g) => t.put('guests', g)), { label: 'ゲスト' });
       toast(`${recs.length}組を追加しました`);
       return true;

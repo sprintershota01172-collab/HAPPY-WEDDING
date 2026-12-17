@@ -25,10 +25,11 @@ export function renderGuests(ctx) {
     <div class="stat"><span class="k">新婦側（受取／見込み）</span><span class="v">${yen(side('bride').received)} <span class="t">/ ${yen(side('bride').forecast)}</span></span></div>
   </div>
   <div class="summary-note" style="margin-top:6px"><span>${Object.entries(RELS).map(([k, l]) => g.byRel[k] ? `${l} ${yen(g.byRel[k].forecast)}` : '').filter(Boolean).join('　') || '属性別の合計は、ゲストを登録すると表示されます'}</span></div></div>
-  <div class="filter" role="group" aria-label="絞り込み" style="margin-top:12px">${GUEST_FILTERS.map(([k, l]) => `<button data-act="gfilter" data-v="${k}" aria-pressed="${f === k}">${l}</button>`).join('')}</div>`;
+  <div class="btn-row g-add"><button class="btn" data-act="add-received-gift">＋ 受け取ったご祝儀</button><button class="btn ghost" data-act="add-guest">＋ ゲスト（予想）</button></div>
+  <div class="filter" role="group" aria-label="絞り込み" style="margin-top:8px">${GUEST_FILTERS.map(([k, l]) => `<button data-act="gfilter" data-v="${k}" aria-pressed="${f === k}">${l}</button>`).join('')}</div>`;
 
   if (!db.guests.length) {
-    return head + `<div class="empty"><p>ゲストを登録すると、ご祝儀の予想額と受取額を新郎側・新婦側に分けて集計します。招待予定は約${esc(db.settings.guestPlan || 0)}名です。</p>
+    return head + `<div class="empty"><p>すでに受け取ったご祝儀は「受け取ったご祝儀」から、これからの分はゲストとして予想額を登録します。新郎側・新婦側に分けて集計します。招待予定は約${esc(db.settings.guestPlan || 0)}名です。</p>
       <div class="btn-row"><button class="btn" data-act="add-guest">1人ずつ追加</button><button class="btn ghost" data-act="bulk-guests">名前をまとめて追加</button></div></div>`;
   }
   return head + `<div class="list">${list.map((x) => guestRow(x)).join('') || '<p class="muted small" style="padding:12px 0">この条件のゲストはいません。</p>'}</div>

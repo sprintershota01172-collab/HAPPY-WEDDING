@@ -17,6 +17,7 @@ import { isEstimate, planEstimate, applyEstimate } from './estimate.js';
 import { newId } from './store.js';
 import { yen } from './money.js';
 import { APP_VERSION } from './version.js';
+import { installPriceLog } from './pricelog.js';
 
 const PREFS_KEY = 'hwm_prefs_v1';
 const SYNC_KEY = 'hwm_sync_v1';
@@ -28,10 +29,11 @@ const savePrefs = () => localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
 savePrefs();
 
 const store = new Store({ storage: ls, deviceId: prefs.deviceId });
+installPriceLog(store);
 const ui = { tab: prefs.tab || 'home', weddingView: 'items', tripView: 'booking', guestFilter: 'all' };
 let cache = null;
 function ctx() {
-  if (!cache) { const db = snapshot(store); cache = { db, c: compute(db, todayISO()), ui, today: todayISO() }; }
+  if (!cache) { const db = snapshot(store); cache = { db, c: compute(db, todayISO()), ui, today: todayISO(), dev: prefs.deviceId }; }
   return cache;
 }
 

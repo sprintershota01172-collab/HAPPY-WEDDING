@@ -295,3 +295,42 @@ test('明細を変えると、当初見積もりは残り、明細の合計が�
   assert.deepEqual(p.hist.at(-1), { d: '2026-12-17', v: 110000 });
   assert.equal(linesPatch(cur, [{ n: 'コース', u: 10000, q: 10 }], '2026-12-17').latest, null);
 });
+
+test('変更履歴: 単価・数量を変えると日時・変更内容・金額の内訳が残り、続けた変更は1件にまとまる', async () => {
+  const { installPriceLog, lineDiff, priceLogHTML } = await import('../js/pricelog.js');
+  const { linesPatch } = await import('../js/lines.js');
+  const s = newStore();
+  installPriceLog(s);
+  s.transact((t) => {
+    t.put('weddingItems', { id: 'food', est: 'E', cat: '料理・飲物', name: '料理', initial: 900000, latest: null, final: null, lines: [{ n: 'コース', u: 15000, q: 60, svc: true }] });
+    t.put('weddingItems', { id: 'svc', est: 'E', cat: 'その他', name: 'サービス料', auto: { type: 'service', rate: 10 }, initial: 0, latest: null, final: null });
+    t.put('weddingItems', { id: 'tax', est: 'E', cat: 'その他', name: '消費税', auto: { type: 'tax', rate: 10 }, initial: 0, latest: null, final: null });
+  }, { label: '準備' });
+  const n0 = s.list('priceLog').length;
+  const edit = (lines) => { const cur = s.get('weddingItems', 'food'); s.transact((t) => t.patch('weddingItems', 'food', linesPatch(cur, lines, TODAY)), { label: '単価・数量' }); };
+  edit([{ n: 'コース', u: 15000, q: 62, svc: true }]);
+  edit([{ n: 'コース', u: 16000, q: 62, svc: true }]);
+  const logs = s.list('priceLog');
+  assert.equal(logs.length, n0 + 1, '続けて直した分は1件');
+  const e = logs.sort((a, b) => (a.at < b.at ? 1 : -1))[0];
+  const it = e.items.find((i) => i.id === 'food');
+  assert.equal(it.cb, 900000); assert.equal(it.ca, 992000);
+  assert.deepEqual(e.svc, [90000, 99200]);
+  assert.deepEqual(e.tax, [99000, 109120]);
+  assert.equal(e.all[1] - e.all[0], 92000 + 9200 + 10120);
+  const d = lineDiff(it.from, it.to);
+  assert.equal(d.length, 1); assert.equal(d[0].from.q, 60); assert.equal(d[0].to.u, 16000);
+  const html = priceLogHTML(s.list('priceLog'), { itemId: 'food' });
+  assert.match(html, /サービス料/); assert.match(html, /消費税/); assert.match(html, /992,000/);
+  // 元に戻すと差がなくなり、その履歴は消える
+  edit([{ n: 'コース', u: 15000, q: 60, svc: true }]);
+  assert.equal(s.list('priceLog').length, n0);
+  // 支払いの記録など、見積もりが変わらない操作は残らない
+  s.transact((t) => t.put('payments', { id: 'p1', itemId: 'food', amount: 1000, date: TODAY, kind: 'wedding' }), { label: '支払い' });
+  assert.equal(s.list('priceLog').length, n0);
+  // 行の追加と削除
+  edit([{ n: 'コース', u: 15000, q: 60, svc: true }, { n: '乾杯酒', u: 800, q: 60, svc: true }]);
+  const add = lineDiff(s.list('priceLog').sort((a, b) => (a.at < b.at ? 1 : -1))[0].items[0].from, s.get('weddingItems', 'food').lines.map((l) => ({ n: l.n, u: l.u, q: l.q })));
+  assert.deepEqual(add.map((x) => x.kind), ['add']);
+  assert.deepEqual(lineDiff([{ n: 'A', u: 1, q: 1 }, { n: 'B', u: 2, q: 1 }], [{ n: 'B', u: 2, q: 1 }]).map((x) => x.kind + x.n), ['delA']);
+});

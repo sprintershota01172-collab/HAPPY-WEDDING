@@ -122,6 +122,20 @@ test('結婚式後に手元に残るお金: 受け取りや支払いで二重に
   assert.equal(calc(s).afterWedding, before - 40000);
 });
 
+test('予備資金・式のあと: 手元に残るお金から取り分けて表示し、全部消すと消える', () => {
+  const s = newStore();
+  const c0 = calc(s);
+  assert.equal(c0.extrasTotal, 0);
+  assert.equal(c0.afterExtras, c0.afterTrip);
+  s.put('extras', { id: 'x1', name: '予備資金', amount: 300000 });
+  s.put('extras', { id: 'x2', name: '内祝い（お返し）', amount: 120000 });
+  const c = calc(s);
+  assert.equal(c.extrasTotal, 420000);
+  assert.equal(c.afterWedding, c0.afterWedding); // 式後の残りそのものは変えない
+  assert.equal(c.afterExtras, c0.afterTrip - 420000);
+  assert.equal(c.totalCost, c0.totalCost);         // 結婚式・旅行の費用には入れない
+});
+
 test('テスト4: 外貨の支出を円換算（未払いは現在レート、支払い済みは確定円額）', () => {
   assert.equal(toJPY(123.45, 152.3), 18801); // 18801.435 → 18801
   assert.equal(toJPY(0.1, 150.5), 15); // 15.05 → 15
@@ -392,7 +406,9 @@ test('データを消す: 予算・貯金・入金予定・仮登録を選んで
   assert.equal(s.get('weddingItems', 'seed-w-total'), null); assert.equal(s.get('tripItems', 'seed-t-total'), null);
   assert.equal(s.get('payments', 'seed-p-t1'), null);
   assert.ok(s.get('weddingItems', 'w1'), '自分で入れた費用は残る');
+  s.put('extras', { id: 'x1', name: '予備資金', amount: 300000 });
   clearData(s, { all: true });
+  assert.equal(s.list('extras').length, 0);
   assert.equal(s.list('weddingItems').length, 0); assert.equal(s.list('payments').length, 0); assert.deepEqual(s.list('accounts').map((a) => [a.id, a.opening]), [['seed-a-hand', 0]]);
   assert.equal(s.get('settings', 'main').weddingDate, '2027-02-20', '基本設定は残る');
 });

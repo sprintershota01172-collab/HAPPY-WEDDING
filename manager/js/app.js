@@ -166,6 +166,9 @@ const ACT = {
   'gfilter': (d) => { ui.guestFilter = d.v; render(); },
   // 結婚式
   'add-witem': () => F.editWeddingItem(null),
+  'quick-item': (d) => F.quickItem(d.dest),
+  'edit-extra': (d) => F.editExtra(d.id),
+  'delete-extra': (d) => F.deleteExtra(d.id),
   'edit-witem': (d) => F.editWeddingItem(d.id),
   'delete-witem': (d) => F.deleteWeddingItem(d.id),
   'item-pay': (d) => F.itemPay(d.id, d.mode),

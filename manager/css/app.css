@@ -154,6 +154,9 @@ button.stat:active { background: var(--surface); }
 .left-after b { font-weight: 600; font-size: var(--fs-body); }
 .left-after b.neg { color: var(--danger); }
 .left-note { margin: var(--s1) var(--s1) 0; font-size: var(--fs-min); color: var(--danger); }
+.add-any { width: 100%; margin-top: var(--s2); gap: var(--s2); white-space: nowrap; }
+.add-any span { font-size: var(--fs-sub); font-weight: 500; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; }
+.chips.sug button { font-size: var(--fs-sub); }
 .left-note.muted { color: var(--text-3); }
 .need { margin-top: var(--s2); display: flex; align-items: center; justify-content: space-between; gap: var(--s2); padding: var(--s2) var(--s3); border-radius: var(--r-s); background: var(--yellow-2); width: 100%; text-align: left; }
 .need.short { background: var(--danger-soft); }

@@ -27,6 +27,11 @@ export function renderFunds(ctx) {
   </div></div>
   <div class="summary-note" style="margin-top:4px"><span>見込みの入金 ${yen(c.tentativeIncome)}・未受取のご祝儀 ${yen(c.gifts.outstanding)} は含めていません</span></div>
 
+  <div class="sec"><div class="sec-head"><h2>予備資金・式のあとの予定</h2><button class="link" data-act="quick-item" data-dest="extra">＋ 追加</button></div>
+    ${db.extras.length ? `<div class="list">${db.extras.map((x) => `<button class="row" data-act="edit-extra" data-id="${x.id}"><div class="row-main"><div class="row-title">${esc(x.name)}</div>${x.memo ? `<div class="row-sub">${esc(x.memo)}</div>` : ''}</div><div class="row-end"><span class="row-amt">${yen(x.amount)}</span></div></button>`).join('')}</div>
+      <div class="summary-note" style="margin-top:4px"><span>合計 ${yen(c.extrasTotal)}</span><span>取り分けたあとに残るお金 ${c.afterExtras < 0 ? '−' + yen(-c.afterExtras) : yen(c.afterExtras)}</span></div>`
+      : '<p class="muted small">予備資金や、式のあとに使う予定のお金（内祝い・引っ越しなど）を登録すると、ホームの「手元に残るお金」から取り分けて表示します。</p>'}</div>
+
   <div class="sec"><div class="sec-head"><h2>現金・預金</h2><button class="link" data-act="add-account">口座を追加</button></div>
     <div class="list">${cashAcc.map(accRow).join('')}</div></div>
   <div class="sec"><div class="sec-head"><h2>投資資産（換金が必要）</h2><button class="link" data-act="add-transfer" data-from="${invAcc[0]?.a.id || ''}">換金する</button></div>

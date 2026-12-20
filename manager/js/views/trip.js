@@ -39,15 +39,15 @@ export function renderTrip(ctx) {
       const st = ic.unpaid <= 0 && ic.cost > 0 ? '<span class="chip paid">支払い完了</span>' : ic.paid > 0 ? '<span class="chip unpaid">一部支払い</span>' : '<span class="chip unpaid">未払い</span>';
       return itemCard({ act: 'edit-titem', id: it.id, title: esc(it.name), sub: esc(curTxt + [it.cat, it.vendor, it.ref ? '予約番号 ' + it.ref : '', it.status].filter(Boolean).join('・')) + (ic.over > 0 ? ` <span class="neg">予想額より ${yen(ic.over)} 高い</span>` : ''), status: st, cost: ic.cost, paid: ic.paid, unpaid: ic.unpaid, costLabel: '見込み' });
     }).join('')}</div>` : '';
-    html += `<div class="btn-row"><button class="btn ghost" data-act="add-titem" data-phase="booking">予約費用を追加</button></div>`;
+    html += `<div class="btn-row"><button class="btn ghost" data-act="add-titem" data-phase="booking">予約費用を追加</button><button class="btn ghost" data-act="quick-item" data-dest="trip">＋ 食費などを追加</button></div>`;
   } else if (view === 'local') {
     const local = c.tItems.filter((x) => x.it.phase === 'local');
     const pays = db.payments.filter((p) => p.local).sort((a, b) => ((b.paidOn || '') < (a.paidOn || '') ? -1 : 1));
     const maxv = Math.max(1, ...local.map((x) => Math.max(x.c.budget, x.c.paid)));
-    html += local.length ? `<div class="sec-head"><h3>カテゴリー別（予算と実際）</h3><button class="link" data-act="add-titem" data-phase="local">予算を追加</button></div>
+    html += local.length ? `<div class="sec-head"><h3>カテゴリー別（予算と実際）</h3><button class="link" data-act="quick-item" data-dest="trip">＋ 項目を追加</button></div>
       ${local.map((x) => `<button class="hbar" data-act="edit-titem" data-id="${x.it.id}" style="width:100%;text-align:left"><span class="name">${esc(x.it.name)}</span><span class="track"><i style="width:${(x.c.paid / maxv) * 100}%;${x.c.budget && x.c.paid > x.c.budget ? 'background:var(--danger)' : ''}"></i>${x.c.budget ? `<b style="left:${(x.c.budget / maxv) * 100}%"></b>` : ''}</span><span class="val">${yen(x.c.paid)}<span class="muted tiny"> / ${yen(x.c.budget)}</span></span></button>`).join('')}
       <div class="legend"><span><i style="background:var(--accent-2)"></i>実際の支出</span><span><i style="background:var(--text);width:2px"></i>予算</span></div>`
-      : `<div class="note">食事・ショッピングなど現地で使うお金の予算を、カテゴリーごとに設定できます。<button class="link" data-act="add-titem" data-phase="local">予算を追加</button></div>`;
+      : `<div class="note">ハワイでの食費・ショッピングなど、現地で使うお金の予想額を項目ごとに追加できます。<button class="link" data-act="quick-item" data-dest="trip">＋ 項目を追加</button></div>`;
     html += `<div class="sec-head" style="margin-top:16px"><h3>現地支出の記録</h3>${pays.length ? '<button class="link" data-act="add-local">記録する</button>' : ''}</div>`;
     html += pays.length ? `<div class="list">${pays.map((p) => {
       const it = db.tripItems.find((x) => x.id === p.itemId);

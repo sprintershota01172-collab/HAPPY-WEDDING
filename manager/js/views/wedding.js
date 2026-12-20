@@ -63,7 +63,7 @@ export function renderWedding(ctx) {
   <div class="toolbar"><div class="seg" role="group" aria-label="表示"><button data-act="wview" data-v="items" aria-pressed="${view === 'items'}">費用項目</button><button data-act="wview" data-v="compare" aria-pressed="${view === 'compare'}">見積もり比較</button><button data-act="wview" data-v="log" aria-pressed="${view === 'log'}">変更履歴</button></div></div>`;
 
   if (!c.wItems.length) {
-    return head + `<div class="empty"><p>費用項目がありません。見積書の項目を追加すると、予想額と未払いが自動で計算されます。</p><button class="btn" data-act="add-witem">費用項目を追加</button></div>`;
+    return head + `<div class="empty"><p>費用項目がありません。見積書の項目を追加すると、予想額と未払いが自動で計算されます。</p><button class="btn" data-act="quick-item" data-dest="wedding">＋ 項目を追加</button></div>`;
   }
 
   if (view === 'compare') return head + compareView(c);
@@ -78,7 +78,7 @@ export function renderWedding(ctx) {
       <div class="wt-colhead"><span>内容</span><span>単価</span><span>数量</span><span>合計</span></div>
       ${items.map((x) => itemBlock(x, c.today)).join('')}
     </div>
-    <div class="btn-row"><button class="btn ghost" data-act="add-witem">＋ 費用項目を追加</button></div>`;
+    <div class="btn-row"><button class="btn ghost" data-act="quick-item" data-dest="wedding">＋ 項目を追加（エステ代など）</button></div>`;
 }
 
 const paidText = (w) => `支払い済み ${w.cost > 0 ? Math.round((w.paid / w.cost) * 100) : 0}%`;

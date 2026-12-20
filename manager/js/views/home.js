@@ -58,8 +58,10 @@ export function renderHome(ctx) {
       <button data-tab-go="wedding"><span>− 結婚式のこれからの支払い</span><span>${yen(c.wedding.unpaid)}</span></button>
     </div>
     ${c.trip.unpaid > 0 ? `<button class="left-after" data-tab-go="trip"><span>新婚旅行の残り ${yen(c.trip.unpaid)} も払うと</span><b class="${c.afterTrip < 0 ? 'neg' : ''}">${c.afterTrip < 0 ? '−' + yen(-c.afterTrip) : yen(c.afterTrip)}</b></button>` : ''}
+    ${c.extrasTotal > 0 ? `<button class="left-after" data-tab-go="funds"><span>予備資金など ${yen(c.extrasTotal)} を取り分けると</span><b class="${c.afterExtras < 0 ? 'neg' : ''}">${c.afterExtras < 0 ? '−' + yen(-c.afterExtras) : yen(c.afterExtras)}</b></button>` : ''}
     ${c.afterWedding < 0 ? `<p class="left-note">このままだと ${yen(-c.afterWedding)} 足りません${c.invest > 0 ? `（投資 ${yen(c.invest)} は含めていません）` : ''}</p>` : c.invest > 0 ? `<p class="left-note muted">投資 ${yen(c.invest)} は含めていません</p>` : ''}
   </section>
+  <button class="btn ghost add-any" data-act="quick-item">＋ 項目を追加<span>エステ代・食費・予備資金など</span></button>
   ${alerts.length ? `<div class="alerts">${alerts.slice(0, 3).join('')}</div>` : ''}
   <div class="sec">
     <div class="sec-head"><h2>予想額と資金</h2><button class="link" data-act="open-report">分析レポート</button></div>

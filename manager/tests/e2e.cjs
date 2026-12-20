@@ -55,8 +55,8 @@ const heroText = (page) => page.evaluate(() => document.querySelector('.hero')?.
   console.log('初期', JSON.stringify(c0));
 
   console.log('テスト1 結婚式費用を追加すると合計が変わる');
-  await tab(A, 'wedding'); await A.locator('#main [data-act=add-witem]').last().click(); await A.waitForTimeout(400);
-  await fill(A, 'name', '会場装花（メイン・ゲスト卓）'); await fill(A, 'initial', '35万'); await save(A);
+  await tab(A, 'wedding'); await A.locator('#main [data-act=quick-item][data-dest=wedding]').last().click(); await A.waitForTimeout(400);
+  await fill(A, 'name', '会場装花（メイン・ゲスト卓）'); await fill(A, 'amount', '35万'); await save(A);
   const c1 = await C(A);
   ok(c1.wcost === c0.wcost + 350000, `結婚式費用 ${c0.wcost} → ${c1.wcost}（+350,000）`);
   ok(c1.totalCost === c0.totalCost + 350000 && c1.finalBurden === c0.finalBurden + 350000, `総費用と最終自己負担も+350,000（${c1.finalBurden}）`);

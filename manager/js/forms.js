@@ -1021,6 +1021,88 @@ export function editBudgets() {
 }
 
 // ---------- ＋ボタン ----------
+// ---------- かんたん項目追加（名前と予想額だけ。行き先は結婚式・新婚旅行・予備資金/式のあと） ----------
+const DEST = { wedding: '結婚式', trip: '新婚旅行', extra: '予備資金・式のあと' };
+const SUGGEST = {
+  wedding: ['エステ代', 'ネイル', '前撮り', '結婚指輪', '二次会', 'お車代・お礼', '衣装の追加'],
+  trip: ['ハワイでの食費', 'ショッピング', 'お土産', '現地の交通費', 'オプショナルツアー', 'チップ'],
+  extra: ['予備資金', '内祝い（お返し）', '引っ越し', '新居の家具・家電'],
+};
+// 旅行の名前からカテゴリーを決める
+function tripCatOf(name) {
+  const rules = [[/食|ごはん|ご飯|レストラン|カフェ/, '食事'], [/買|ショッピング/, 'ショッピング'], [/土産/, 'お土産'], [/交通|タクシー|バス|レンタカー|Uber/i, '現地交通費'], [/ツアー|アクティビティ|観光|体験/, '観光・アクティビティ'], [/航空|飛行機|フライト/, '航空券'], [/ホテル|宿/, 'ホテル'], [/保険/, '海外旅行保険'], [/通信|Wi-?Fi|SIM/i, '通信費']];
+  return (rules.find(([re]) => re.test(name)) || [null, 'その他'])[1];
+}
+function weddingCatOf(name) {
+  const rules = [[/エステ|ネイル|ヘア|メイク/, 'ヘアメイク'], [/前撮り|写真|映像|カメラ/, '写真・映像'], [/ドレス|衣装|インナー/, 'ウェディングドレス'], [/タキシード/, 'タキシード'], [/花|ブーケ/, '装花'], [/引き出物|ギフト/, '引き出物']];
+  return (rules.find(([re]) => re.test(name)) || [null, 'その他'])[1];
+}
+export function quickItem(dest) {
+  const fixed = DEST[dest] ? dest : null;
+  const where = fixed || A.prefs.lastDest || 'wedding';
+  const sugHTML = (d) => SUGGEST[d].map((n) => `<button type="button" data-sug="${esc(n)}">${esc(n)}</button>`).join('');
+  openSheet({
+    title: fixed ? `${DEST[fixed]}に項目を追加` : '項目を追加',
+    html: `${fixed ? '' : fieldsHTML([{ k: 'where', t: 'chips', label: 'どこに入れる？', opts: opts(DEST) }], { where })}
+      <div class="field full"><span class="lbl">よく使う項目（押すと名前に入ります）</span><div class="chips sug" id="qi-sug">${sugHTML(where)}</div></div>
+      ${fieldsHTML([{ k: 'name', t: 'text', label: '項目名', req: true, full: true, ph: '例 エステ代' }, { k: 'amount', t: 'amount', label: '予想額（円）', req: true, pos: true, full: true }], {})}
+      <p class="tiny muted" id="qi-note" style="margin:8px 2px 0"></p>`,
+    focus: '[data-k="name"]', saveLabel: '追加',
+    onMount: (root) => {
+      const cur = () => fixed || root.querySelector('[data-k="where"]')?.value || 'wedding';
+      const NOTE = {
+        wedding: '結婚式の予想額に足されます（見積もり外の追加として表示）。',
+        trip: '新婚旅行の予想額に足されます。食費などは現地で使うお金の予算になります。',
+        extra: '式のあとに使う・取っておくお金です。資金タブに並び、ホームの「手元に残るお金」から取り分けて表示します。',
+      };
+      const refresh = () => { root.querySelector('#qi-note').textContent = NOTE[cur()]; };
+      root.addEventListener('click', (e) => {
+        const chip = e.target.closest('[data-chip="where"]');
+        if (chip) setTimeout(() => { root.querySelector('#qi-sug').innerHTML = sugHTML(cur()); refresh(); }, 0);
+        const s = e.target.closest('[data-sug]');
+        if (s) { const n = root.querySelector('[data-k="name"]'); n.value = s.dataset.sug; root.querySelector('[data-k="amount"]').focus(); }
+      });
+      refresh();
+    },
+    onSave: (root) => {
+      const r = validate(root, [{ k: 'name', t: 'text', label: '項目名', req: true }, { k: 'amount', t: 'amount', label: '予想額', req: true, pos: true }]);
+      if (!r.ok) return false;
+      const d = fixed || root.querySelector('[data-k="where"]')?.value || 'wedding';
+      const { name, amount } = r.v;
+      if (d === 'wedding') {
+        S().put('weddingItems', { id: newId(), cat: weddingCatOf(name), name, vendor: '', method: '', due: '', initial: amount, latest: null, final: null, reason: '', unplanned: true, memo: '', lines: [], files: [], hist: histPush(null, amount) }, { label: '費用項目' });
+      } else if (d === 'trip') {
+        const cat = tripCatOf(name);
+        const phase = TRIP_BOOKING_CATS.includes(cat) ? 'booking' : 'local';
+        S().put('tripItems', { id: newId(), cat, name, phase, budget: amount, booked: null, cur: 'JPY', vendor: '', ref: '', status: '未予約', method: '', memo: '', files: [], hist: histPush(null, amount) }, { label: '旅行の費用' });
+      } else {
+        S().put('extras', { id: newId(), name, amount, memo: '' }, { label: '予備資金・式のあと' });
+      }
+      if (!fixed) { A.prefs.lastDest = d; A.savePrefs(); }
+      toast(`${DEST[d]}に「${name}」${yen(amount)}を追加しました`);
+      return true;
+    },
+  });
+}
+const X_FIELDS = [
+  { k: 'name', t: 'text', label: '項目名', req: true, full: true, ph: '例 予備資金' },
+  { k: 'amount', t: 'amount', label: '金額（円）', req: true, pos: true, full: true },
+  { k: 'memo', t: 'textarea', label: 'メモ', more: true },
+];
+export function editExtra(id) {
+  if (!id) return quickItem('extra');
+  const rec = S().get('extras', id); if (!rec) return;
+  openSheet({
+    title: '予備資金・式のあと',
+    html: fieldsHTML(X_FIELDS, rec) + `<div class="danger-zone"><button type="button" class="btn danger" data-act="delete-extra" data-id="${id}">削除</button></div>`,
+    onSave: (root) => {
+      const r = validate(root, X_FIELDS); if (!r.ok) return false;
+      S().patch('extras', id, r.v, { label: '予備資金・式のあと' }); toast('保存しました'); return true;
+    },
+  });
+}
+export function deleteExtra(id) { deleteWithUndo('予備資金・式のあと', [['extras', id]]); }
+
 export function quickAdd(tab) {
   if (tab === 'wedding') return editWeddingItem(null);
   if (tab === 'guests') return editGuest(null);
@@ -1029,7 +1111,7 @@ export function quickAdd(tab) {
   openSheet({
     title: '記録する',
     html: `<div class="list">
-      ${[['add-payment-paid', '支払いを記録', '支払い済みの費用。口座残高から差し引きます'], ['add-payment', '支払い予定を追加', '期限のある支払い'], ['add-witem', '結婚式の費用項目を追加', '見積書の項目'], ['add-guest', 'ご祝儀・ゲストを追加', '予想額と受取額'], ['add-local', '旅行の現地支出を記録', '外貨は自動で円換算'], ['add-income', '入金予定を追加', 'ボーナス・援助など'], ['add-transfer', '資金移動・換金を記録', '収入には数えません']]
+      ${[['quick-item', '項目を追加', 'エステ代・ハワイでの食費・予備資金など。名前と金額だけ'], ['add-payment-paid', '支払いを記録', '支払い済みの費用。口座残高から差し引きます'], ['add-payment', '支払い予定を追加', '期限のある支払い'], ['add-witem', '結婚式の費用項目を追加', '見積書の項目'], ['add-guest', 'ご祝儀・ゲストを追加', '予想額と受取額'], ['add-local', '旅行の現地支出を記録', '外貨は自動で円換算'], ['add-income', '入金予定を追加', 'ボーナス・援助など'], ['add-transfer', '資金移動・換金を記録', '収入には数えません']]
     .map(([act, t, s]) => `<button class="row" data-act="${act}"><div class="row-main"><div class="row-title">${t}</div><div class="row-sub">${s}</div></div></button>`).join('')}</div>`,
   });
 }

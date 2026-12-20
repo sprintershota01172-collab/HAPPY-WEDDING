@@ -239,5 +239,6 @@ export function snapshot(store) {
     days: store.list('days'),
     files: store.list('files'),
     priceLog: store.list('priceLog'),
+    extras: store.list('extras'),
   };
 }

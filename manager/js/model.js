@@ -1,6 +1,6 @@
 // データの定義と初期データ。初期データの id は固定（2台の端末で同じ初期データを統合しても重複しない）。
 
-export const COLLECTIONS = ['settings', 'trip', 'rates', 'weddingItems', 'tripItems', 'payments', 'accounts', 'incomes', 'transfers', 'guests', 'days', 'files', 'priceLog'];
+export const COLLECTIONS = ['settings', 'trip', 'rates', 'weddingItems', 'tripItems', 'payments', 'accounts', 'incomes', 'transfers', 'guests', 'days', 'files', 'priceLog', 'extras'];
 
 export const WEDDING_CATS = [
   '式場・会場使用料', '挙式費用', '料理・飲み物', 'ウェディングドレス', 'タキシード', 'ヘアメイク', 'ブーケ', '装花',
@@ -82,6 +82,7 @@ export function seedData() {
     days: tripDaysSeed('2027-02-21', '2027-02-27').map(s),
     files: [],
     priceLog: [],
+    extras: [],
   };
 }
 

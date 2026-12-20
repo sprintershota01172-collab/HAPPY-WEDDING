@@ -348,7 +348,7 @@ export function openClearData() {
 export function clearData(s, pick) {
   s.transact((t) => {
     if (pick.all) {
-      for (const col of ['weddingItems', 'tripItems', 'payments', 'accounts', 'incomes', 'transfers', 'guests', 'priceLog']) for (const r of s.list(col)) {
+      for (const col of ['weddingItems', 'tripItems', 'payments', 'accounts', 'incomes', 'transfers', 'guests', 'priceLog', 'extras']) for (const r of s.list(col)) {
         // ご祝儀の受け取り先に使う「手元現金・ご祝儀」は残高0円で残す
         if (col === 'accounts' && r.id === 'seed-a-hand') t.patch(col, r.id, { opening: 0, adj: [] }); else t.remove(col, r.id);
       }
